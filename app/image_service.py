@@ -109,6 +109,9 @@ def start(port=DEFAULT_PORT, log_path=None, wait=420):
             # 这里原本还有 --enable-insecure-extension-access：它把扩展的 API 访问
             # 对所有本机请求一律放开，等于把 7860 变成一个能装/能跑任意扩展的口子。
             # 默认不给。确实要用扩展 API（ControlNet 之类）时，临时把它加回来即可。
+            # 显式绑定回环：不给 --listen（那是 0.0.0.0），也没有鉴权，
+            # 所以这个端口只能本机访问。
+            "--server-name", "127.0.0.1",
             "--port", str(port),
         ]
         try:

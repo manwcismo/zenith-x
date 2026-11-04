@@ -101,6 +101,12 @@ try:
 except Exception as _e:
     face_cam = None
     print(f"[warn] face_cam 模块加载失败，人脸登录将不可用: {_e}")
+# 人脸模板的落盘保护：DPAPI 加密，老明文模板读到即升级
+try:
+    import face_vault
+except Exception as _e:
+    face_vault = None
+    print(f"[warn] face_vault 模块加载失败，人脸模板将以明文保存: {_e}")
 
 # 联网时的云端模型接入（OpenAI 兼容 / Anthropic），密钥只落在本地磁盘。
 # 数据目录要等下面的迁移逻辑跑完才定得下来，所以这里只 import，bind 放后面。
@@ -1893,7 +1899,11 @@ def _trust_autofill(user):
 FACE_DIR = os.path.join(DATA_DIR, "faces")
 # 摄像头会话（同一时间只允许一个人刷脸）
 _FACE_SESS = {"mode": "", "state": "idle", "msg": "", "shots": [],
-              "tries": 0, "result": None, "uid": "", "started": 0.0}
+              "tries": 0, "result": None, "uid": "", "started": 0.0, "live": {}}
+# 活体挑战：要求真的把脸转一下。举一张静态照片时 yaw 不会变，过不去；
+# 少量随机抖动的手机翻拍可能蒙混过关，所以它降低的是"打印照片"这类最低成本的冒用。
+LIVE_TURN = 0.05      # 鼻尖偏移相对正面基准的变化量（已按双眼间距归一）
+LIVE_CONFIRM = 2      # 需要连续几帧都超过这个量才算通过
 _FACE_SESS_LOCK = threading.Lock()
 
 
@@ -2000,6 +2010,12 @@ def _face_has(uid):
 
 def _face_save(uid, feature):
     os.makedirs(FACE_DIR, exist_ok=True)
+    if face_vault is not None:
+        try:
+            face_vault.save_file(_face_path(uid), uid, feature)
+            return
+        except Exception as e:
+            logging.error("人脸模板加密保存失败，退回明文: %s", e)
     save_json_atomic(_face_path(uid), {
         "uid": uid,
         "feature": [float(x) for x in list(feature)],
@@ -2015,13 +2031,53 @@ def _face_all():
             for fn in os.listdir(FACE_DIR):
                 if not fn.endswith(".json"):
                     continue
-                d = _auth_load(os.path.join(FACE_DIR, fn), {})
+                path = os.path.join(FACE_DIR, fn)
+                d = None
+                if face_vault is not None:
+                    d = face_vault.load_file(path)
+                    if d and not d.get("encrypted"):
+                        # 老版本留下的明文模板：读到就顺手升级
+                        try:
+                            face_vault.save_file(path, d["uid"], d["feature"])
+                            logging.info("[人脸] 明文模板已升级为 DPAPI 加密: %s", fn)
+                        except Exception as e:
+                            logging.warning("[人脸] 模板升级失败 %s: %s", fn, e)
+                if not d:
+                    d = _auth_load(path, {})
                 f = d.get("feature")
                 if d.get("uid") and isinstance(f, list) and len(f) >= 32:
                     out.append((d.get("uid"), f))
     except Exception as e:
         logging.error("读人脸特征失败: %s", e)
     return out
+
+
+def _face_live_step(state, info):
+    """推进一次活体挑战。返回 (是否通过, 给用户看的提示, 新的状态字典)。"""
+    st = dict(state or {})
+    yaw = info.get("yaw") if isinstance(info, dict) else None
+    if yaw is None:
+        st["hit"] = 0
+        return (bool(st.get("passed")), st.get("msg") or "没检测到人脸", st)
+    yaw = float(yaw)
+    if st.get("base") is None:
+        # 先攒几帧取中位当"正面"基准，避免拿第一帧的偶然偏移当基准
+        s = list(st.get("samples") or []) + [yaw]
+        st["samples"] = s[-5:]
+        if len(st["samples"]) < 3:
+            st["msg"] = "请正对镜头…"
+            return False, st["msg"], st
+        st["base"] = float(sorted(st["samples"])[len(st["samples"]) // 2])
+        st["msg"] = "请正对镜头，然后把脸慢慢向一侧转一点（活体校验）"
+        return False, st["msg"], st
+    d = abs(yaw - st["base"])
+    st["hit"] = int(st.get("hit") or 0) + 1 if d >= LIVE_TURN else 0
+    if int(st["hit"]) >= LIVE_CONFIRM:
+        st["passed"] = True
+        st["msg"] = "活体校验通过"
+        return True, st["msg"], st
+    st["msg"] = "把脸向一侧转一点（%d%%）" % int(min(0.99, d / LIVE_TURN) * 100)
+    return False, st["msg"], st
 
 
 def _media_ctx():
@@ -41118,6 +41174,7 @@ class Handler(BaseHTTPRequestHandler):
                 started = _FACE_SESS["started"]
                 shots = list(_FACE_SESS["shots"])
                 tries = int(_FACE_SESS["tries"])
+                live = dict(_FACE_SESS.get("live") or {})
             if state == "idle":
                 self._json({"ok": True, "state": "idle"})
                 return
@@ -41143,6 +41200,10 @@ class Handler(BaseHTTPRequestHandler):
             if f is None:
                 self._json({"ok": True, "state": "scanning", "msg": str(info), "preview": preview})
                 return
+            # 每一帧都推进活体挑战：有脸就开始攒基准/记录转头幅度
+            live_ok, live_msg, live = _face_live_step(live, info)
+            with _FACE_SESS_LOCK:
+                _FACE_SESS["live"] = live
             if mode == "login":
                 known = _face_all()
                 if not known:
@@ -41158,6 +41219,13 @@ class Handler(BaseHTTPRequestHandler):
                     if sc > best_score:
                         best_uid, best_score = k_uid, sc
                 if best_uid and best_score >= face_auth.MATCH_THRESHOLD:
+                    # 认出来了不等于本人站在镜头前：先过活体挑战（要求真的转一下头），
+                    # 一张打印照片或屏幕截图在这里会被卡住。
+                    if not live_ok:
+                        self._json({"ok": True, "state": "scanning", "msg": live_msg,
+                                    "score": round(best_score, 3), "liveness": False,
+                                    "preview": preview})
+                        return
                     db = _auth_users()
                     user = (db.get("users") or {}).get(best_uid)
                     if not user:
@@ -41471,10 +41539,21 @@ class Handler(BaseHTTPRequestHandler):
         """破坏性端点逐个校验登录态；只读/页面/静态资源不在此列。"""
         for p in ('/api/agent/', '/api/plugins/run', '/api/restart', '/api/model',
                   '/api/config', '/api/file/', '/api/screen/', '/api/kb/',
-                  '/api/cloud/provider/'):
+                  '/api/cloud/provider/', '/api/face/'):
             if path == p or path.startswith(p):
                 return True
         return False
+
+    def _req_token(self, d=None):
+        """找出这次请求的 token：header（前端统一注入）优先，其次 body/query（老调用）。
+        body 里的 token 只能在已经读完 body 之后用，所以门禁那一步只认 header 与 query。"""
+        tok = (self.headers.get('X-ZX-Token') or '').strip()
+        if not tok and isinstance(d, dict):
+            tok = str(d.get('token') or '').strip()
+        if not tok:
+            qs = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+            tok = (qs.get('token') or [''])[0].strip()
+        return tok
 
     def _token_ok(self):
         """校验登录 token：header 优先，其次 ?token=。不读 body，避免把请求体吃掉。"""
@@ -41776,12 +41855,15 @@ class Handler(BaseHTTPRequestHandler):
                 if face_auth is None:
                     return self._json({"ok": False, "error": "人脸模块未加载"}, 503)
                 d = self._read_json() or {}
-                u = _auth_by_token(str(d.get("token") or ""))
+                u = _auth_by_token(self._req_token(d))
                 if not u:
                     return self._json({"ok": False, "error": "登录已过期，请重新登录"}, 401)
                 imgs = d.get("images") or []
                 if not isinstance(imgs, list) or not imgs:
                     return self._json({"ok": False, "error": "没有收到画面"}, 400)
+                if len(imgs) >= 2 and len({str(x)[:8192] for x in imgs}) < 2:
+                    return self._json({"ok": False,
+                                       "error": "这几帧完全一样，像是同一张静态图；请对着镜头重新录入"}, 400)
                 feats, errs = [], []
                 for one in imgs[:6]:
                     f, info = face_auth.embed(one)
@@ -41806,7 +41888,7 @@ class Handler(BaseHTTPRequestHandler):
                     return self._json({"ok": False, "error": "mode 只能是 login / enroll"}, 400)
                 uid = ""
                 if mode == "enroll":
-                    u = _auth_by_token(str(d.get("token") or ""))
+                    u = _auth_by_token(self._req_token(d))
                     if not u:
                         return self._json({"ok": False, "error": "登录已过期，请重新登录"}, 401)
                     uid = u["uid"]
@@ -41820,16 +41902,23 @@ class Handler(BaseHTTPRequestHandler):
                     return self._json({"ok": False, "error": face_cam.cam.err or "打不开摄像头"}, 503)
                 with _FACE_SESS_LOCK:
                     _FACE_SESS.update({"mode": mode, "state": "scanning", "msg": "请正对镜头",
-                                       "shots": [], "tries": 0, "result": None,
+                                       "shots": [], "tries": 0, "result": None, "live": {},
                                        "uid": uid, "started": time.time()})
                 return self._json({"ok": True, "mode": mode})
             if path == '/api/face/cam/stop':
                 if face_cam is not None:
                     face_cam.cam.close()
                 with _FACE_SESS_LOCK:
-                    _FACE_SESS.update({"state": "idle", "msg": "", "shots": [], "result": None})
+                    _FACE_SESS.update({"state": "idle", "msg": "", "shots": [], "result": None,
+                                       "live": {}})
                 return self._json({"ok": True})
             if path == '/api/face/login':
+                # 只靠一张图登入无法证明"本人站在镜头前"，举着照片就能过。
+                # 默认关闭，需要的话在 config.json 里显式打开 face_photo_login。
+                if not CFG.get("face_photo_login"):
+                    return self._json({
+                        "ok": False,
+                        "error": "照片登录已默认关闭（照片无法证明是本人）；请用摄像头刷脸登录"}, 403)
                 if face_auth is None:
                     return self._json({"ok": False, "error": "人脸模块未加载"}, 503)
                 d = self._read_json() or {}
@@ -41863,7 +41952,7 @@ class Handler(BaseHTTPRequestHandler):
                                    "score": round(best_score, 3)})
             if path == '/api/face/remove':
                 d = self._read_json() or {}
-                u = _auth_by_token(str(d.get("token") or ""))
+                u = _auth_by_token(self._req_token(d))
                 if not u:
                     return self._json({"ok": False, "error": "登录已过期"}, 401)
                 try:

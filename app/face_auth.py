@@ -105,7 +105,12 @@ def embed_frame(img):
         feat = _rec.feature(aligned)
     except Exception as e:
         return None, "特征提取失败: %s" % e
-    return feat, {"w": int(best[2]), "h": int(best[3])}
+    # 鼻尖相对双眼中点的横向偏移（按双眼间距归一）：正面接近 0，转头才会明显偏离。
+    # 刷脸登录用它做一次"把脸转一下"的活体挑战——举一张静态照片给不出这个变化。
+    re_x, le_x, nose_x = float(best[4]), float(best[6]), float(best[8])
+    span = abs(le_x - re_x)
+    yaw = (nose_x - (re_x + le_x) / 2.0) / span if span > 4.0 else 0.0
+    return feat, {"w": int(best[2]), "h": int(best[3]), "yaw": round(float(yaw), 4)}
 
 
 def average(feats):
