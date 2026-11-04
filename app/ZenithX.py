@@ -3084,6 +3084,49 @@ def _perf_bench_start():
     return {"ok": True}
 
 
+
+_GET_ROUTES = [
+    (lambda path: path in ('/', '/index', '/index.html'), '_h_root'),
+    (lambda path: path == '/api/ping', '_h_api_ping'),
+    (lambda path: bool((path.startswith('/plugins/') or path.startswith('/api/plugins')) and zx_plugins is not None), '_h_cond'),
+    (lambda path: path == '/logo', '_h_logo'),
+    (lambda path: path.startswith('/media/'), '_h_media_prefix'),
+    (lambda path: path.startswith('/models/'), '_h_models_prefix'),
+    (lambda path: path.startswith('/vendor/'), '_h_vendor_prefix'),
+    (lambda path: path.startswith('/haloflux/'), '_h_haloflux_prefix'),
+    (lambda path: path == '/api/auth/session', '_h_api_auth_session'),
+    (lambda path: path == '/api/auth/auto', '_h_api_auth_auto'),
+    (lambda path: path == '/api/lock/state', '_h_api_lock_state'),
+    (lambda path: path == '/api/face/cam/poll', '_h_api_face_cam_poll'),
+    (lambda path: path == '/api/face/status', '_h_api_face_status'),
+    (lambda path: path == '/api/auth/state', '_h_api_auth_state'),
+    (lambda path: path == '/api/cockpit', '_h_api_cockpit'),
+    (lambda path: path == '/api/status', '_h_api_status'),
+    (lambda path: path == '/api/image/status', '_h_api_image_status'),
+    (lambda path: path == '/api/models', '_h_api_models'),
+    (lambda path: path == '/api/cloud/state', '_h_api_cloud_state'),
+    (lambda path: path == '/api/cloud/ping', '_h_api_cloud_ping'),
+    (lambda path: path == '/api/kb/list', '_h_api_kb_list'),
+    (lambda path: path == '/api/logs', '_h_api_logs'),
+    (lambda path: path == '/api/perf', '_h_api_perf'),
+    (lambda path: path == '/api/meta', '_h_api_meta'),
+    (lambda path: path == '/api/config', '_h_api_config'),
+    (lambda path: path == '/api/train/status', '_h_api_train_status'),
+    (lambda path: path == '/api/train/log', '_h_api_train_log'),
+    (lambda path: path.startswith('/api/comfy/poll/'), '_h_api_comfy_poll_prefix'),
+    (lambda path: path.startswith('/api/comfy/workflow/'), '_h_api_comfy_workflow_prefix'),
+]
+
+
+def _get_dispatch(path):
+    """按表匹配，返回处理方法名；没有匹配返回 None（交给 404 兜底）。"""
+    for _pred, _name in _GET_ROUTES:
+        if _pred(path):
+            return _name
+    return None
+
+
+
 class Handler(BaseHTTPRequestHandler):
     def _json(self, obj, code=200):
         body = json.dumps(obj, ensure_ascii=False).encode('utf-8')
@@ -3179,443 +3222,474 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json({"error": "bad host"}, 403)
         except Exception:
             logging.error('_host_ok 崩溃: ' + traceback.format_exc())
-        if path in ('/', '/index', '/index.html'):
-            # 首页不要缓存，保证改完前端一刷新就是新版
+        _name = _get_dispatch(path)
+        if _name is not None:
+            return getattr(self, _name)(path)
+        self._json({"error": "not found"}, 404)
+
+    def _h_root(self, path):
+        # 首页不要缓存，保证改完前端一刷新就是新版
+        _page = html_content
+        try:
+            if zx_plugins is not None:
+                _page = zx_plugins.render_index(html_content)
+        except Exception:
             _page = html_content
-            try:
-                if zx_plugins is not None:
-                    _page = zx_plugins.render_index(html_content)
-            except Exception:
-                _page = html_content
-            body = _page.encode('utf-8')
+        body = _page.encode('utf-8')
+        self.send_response(200)
+        self.send_header('Content-Type', 'text/html; charset=utf-8')
+        self.send_header('Content-Length', str(len(body)))
+        self.send_header('Cache-Control', 'no-store, must-revalidate')
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _h_api_ping(self, path):
+        # 极轻量探针：只回答"后端在不在"，绝不碰模型。
+        # 前端用它区分「后端还没起来」和「后端在、但模型还在加载」。
+        self._json({"ok": True, "pid": os.getpid()})
+
+    def _h_cond(self, path):
+        zx_plugins.handle(self, path)
+
+    def _h_logo(self, path):
+        if os.path.exists(LOGO_PATH):
+            self._serve_file(LOGO_PATH, 'image/png')
+        else:
+            # logo 丢了也别回 404：页面上有 4 处 <img src="/logo">，
+            # 一 404 就同时冒出四个碎图标（标题栏、侧栏、登录页、欢迎页）。
+            # 回一张 1x1 透明 PNG，界面顶多是"这里没图"，不会花掉。
             self.send_response(200)
-            self.send_header('Content-Type', 'text/html; charset=utf-8')
-            self.send_header('Content-Length', str(len(body)))
-            self.send_header('Cache-Control', 'no-store, must-revalidate')
+            self.send_header('Content-Type', 'image/png')
+            self.send_header('Content-Length', str(len(_BLANK_PNG)))
+            self.send_header('Cache-Control', 'no-store')
             self.end_headers()
-            self.wfile.write(body)
-        elif path == '/api/ping':
-            # 极轻量探针：只回答"后端在不在"，绝不碰模型。
-            # 前端用它区分「后端还没起来」和「后端在、但模型还在加载」。
-            self._json({"ok": True, "pid": os.getpid()})
-        elif (path.startswith('/plugins/') or path.startswith('/api/plugins')) and zx_plugins is not None:
-            zx_plugins.handle(self, path)
-        elif path == '/logo':
-            if os.path.exists(LOGO_PATH):
-                self._serve_file(LOGO_PATH, 'image/png')
-            else:
-                # logo 丢了也别回 404：页面上有 4 处 <img src="/logo">，
-                # 一 404 就同时冒出四个碎图标（标题栏、侧栏、登录页、欢迎页）。
-                # 回一张 1x1 透明 PNG，界面顶多是"这里没图"，不会花掉。
-                self.send_response(200)
-                self.send_header('Content-Type', 'image/png')
-                self.send_header('Content-Length', str(len(_BLANK_PNG)))
-                self.send_header('Cache-Control', 'no-store')
-                self.end_headers()
-                self.wfile.write(_BLANK_PNG)
-        elif path.startswith('/media/'):
-            name = os.path.basename(urllib.parse.unquote(path))
-            if not re.match(r'^[\w.\-]+\.(png|jpe?g|webp|gif|mp4|webm|mov|mkv)$', name, re.I):
-                return self._json({"error": "bad file"}, 400)
-            self._serve_file(os.path.join(MEDIA_DIR, name))
-        elif path.startswith('/models/'):
-            # 3D 模型（GLB/VRM）：只按文件名取，禁止目录穿越
-            name = os.path.basename(urllib.parse.unquote(path))
-            if not re.match(r'^[\w.\-]+\.(glb|gltf|vrm|bin)$', name, re.I):
-                return self._json({"error": "bad file"}, 400)
-            self._serve_file(os.path.join(DATA_DIR, 'models', name), cache="public, max-age=3600")
-        elif path.startswith('/vendor/'):
-            # 前端依赖（three.js 等）：限制在 APP_DIR/vendor 之内
-            rel = urllib.parse.unquote(path[len('/vendor/'):]).lstrip('/')
-            base = os.path.normpath(os.path.join(APP_DIR, 'vendor'))
-            full = os.path.normpath(os.path.join(base, rel)) if rel else base
-            if full != base and not full.startswith(base + os.sep):
-                return self._json({"error": "bad path"}, 400)
-            self._serve_file(full, cache="public, max-age=3600")
-        elif path.startswith('/haloflux/'):
-            # 背景视觉层静态文件（lab.html + 音乐）。只允许读 HALO_DIR 里的东西。
-            if not HALO_OK:
-                return self._json({"error": "haloflux not installed"}, 404)
-            rel = urllib.parse.unquote(path[len('/haloflux/'):]).lstrip('/')
-            base = os.path.normpath(HALO_DIR)
-            full = os.path.normpath(os.path.join(base, rel)) if rel else base
-            if full != base and not full.startswith(base + os.sep):
-                return self._json({"error": "bad path"}, 400)
-            if os.path.isdir(full):
-                full = os.path.join(full, "lab.html")
-            self._serve_file(full, cache="public, max-age=3600")
-        elif path == '/api/auth/session':
-            q = urllib.parse.urlparse(self.path).query
-            tok = urllib.parse.parse_qs(q).get("token", [""])[0]
-            u = _auth_by_token(tok)
-            if not u:
-                self._json({"ok": False, "error": "未登录或登录已过期"})
-            else:
-                self._json({"ok": True, "user": _auth_public(u)})
-        elif path == '/api/auth/auto':
-            # 本机免登录：机器指纹 + 系统账号都对得上就直接发 token
-            u, why = _trust_check()
-            if not u:
-                self._json({"ok": False, "reason": why})
-            else:
-                db = _auth_users()
-                u["last_login"] = time.time()
-                db["users"][u["uid"]] = u
-                _auth_save(AUTH_FILE, db)
-                tok, exp = _auth_issue_token(u, 30)
-                logging.info("[登录] 本机免登录直接进入：%s（系统账号 %s）",
-                             u.get("name"), _os_user() or "?")
-                self._json({"ok": True, "token": tok, "expires": exp,
-                            "user": _auth_public(u), "trusted": True})
-        elif path == '/api/lock/state':
-            d = _pattern_load()
-            with _LOCK_LOCK:
-                if not _LOCK.get("init"):
-                    _LOCK["init"] = True
-                    _LOCK["locked"] = bool(d.get("enabled"))
-                locked = bool(_LOCK["locked"])
-            self._json({"ok": True,
-                        "enabled": bool(d.get("enabled")),
-                        "has_pattern": bool(d.get("hash")),
-                        "locked": locked and bool(d.get("hash")),
-                        "idle_lock_min": int(d.get("idle_lock_min") or 5)})
-        elif path == '/api/face/cam/poll':
-            if face_auth is None or face_cam is None:
-                self._json({"ok": False, "error": "人脸模块未加载"})
-                return
+            self.wfile.write(_BLANK_PNG)
+
+    def _h_media_prefix(self, path):
+        name = os.path.basename(urllib.parse.unquote(path))
+        if not re.match(r'^[\w.\-]+\.(png|jpe?g|webp|gif|mp4|webm|mov|mkv)$', name, re.I):
+            return self._json({"error": "bad file"}, 400)
+        self._serve_file(os.path.join(MEDIA_DIR, name))
+
+    def _h_models_prefix(self, path):
+        # 3D 模型（GLB/VRM）：只按文件名取，禁止目录穿越
+        name = os.path.basename(urllib.parse.unquote(path))
+        if not re.match(r'^[\w.\-]+\.(glb|gltf|vrm|bin)$', name, re.I):
+            return self._json({"error": "bad file"}, 400)
+        self._serve_file(os.path.join(DATA_DIR, 'models', name), cache="public, max-age=3600")
+
+    def _h_vendor_prefix(self, path):
+        # 前端依赖（three.js 等）：限制在 APP_DIR/vendor 之内
+        rel = urllib.parse.unquote(path[len('/vendor/'):]).lstrip('/')
+        base = os.path.normpath(os.path.join(APP_DIR, 'vendor'))
+        full = os.path.normpath(os.path.join(base, rel)) if rel else base
+        if full != base and not full.startswith(base + os.sep):
+            return self._json({"error": "bad path"}, 400)
+        self._serve_file(full, cache="public, max-age=3600")
+
+    def _h_haloflux_prefix(self, path):
+        # 背景视觉层静态文件（lab.html + 音乐）。只允许读 HALO_DIR 里的东西。
+        if not HALO_OK:
+            return self._json({"error": "haloflux not installed"}, 404)
+        rel = urllib.parse.unquote(path[len('/haloflux/'):]).lstrip('/')
+        base = os.path.normpath(HALO_DIR)
+        full = os.path.normpath(os.path.join(base, rel)) if rel else base
+        if full != base and not full.startswith(base + os.sep):
+            return self._json({"error": "bad path"}, 400)
+        if os.path.isdir(full):
+            full = os.path.join(full, "lab.html")
+        self._serve_file(full, cache="public, max-age=3600")
+
+    def _h_api_auth_session(self, path):
+        q = urllib.parse.urlparse(self.path).query
+        tok = urllib.parse.parse_qs(q).get("token", [""])[0]
+        u = _auth_by_token(tok)
+        if not u:
+            self._json({"ok": False, "error": "未登录或登录已过期"})
+        else:
+            self._json({"ok": True, "user": _auth_public(u)})
+
+    def _h_api_auth_auto(self, path):
+        # 本机免登录：机器指纹 + 系统账号都对得上就直接发 token
+        u, why = _trust_check()
+        if not u:
+            self._json({"ok": False, "reason": why})
+        else:
+            db = _auth_users()
+            u["last_login"] = time.time()
+            db["users"][u["uid"]] = u
+            _auth_save(AUTH_FILE, db)
+            tok, exp = _auth_issue_token(u, 30)
+            logging.info("[登录] 本机免登录直接进入：%s（系统账号 %s）",
+                         u.get("name"), _os_user() or "?")
+            self._json({"ok": True, "token": tok, "expires": exp,
+                        "user": _auth_public(u), "trusted": True})
+
+    def _h_api_lock_state(self, path):
+        d = _pattern_load()
+        with _LOCK_LOCK:
+            if not _LOCK.get("init"):
+                _LOCK["init"] = True
+                _LOCK["locked"] = bool(d.get("enabled"))
+            locked = bool(_LOCK["locked"])
+        self._json({"ok": True,
+                    "enabled": bool(d.get("enabled")),
+                    "has_pattern": bool(d.get("hash")),
+                    "locked": locked and bool(d.get("hash")),
+                    "idle_lock_min": int(d.get("idle_lock_min") or 5)})
+
+    def _h_api_face_cam_poll(self, path):
+        if face_auth is None or face_cam is None:
+            self._json({"ok": False, "error": "人脸模块未加载"})
+            return
+        with _FACE_SESS_LOCK:
+            mode = _FACE_SESS["mode"]
+            state = _FACE_SESS["state"]
+            uid = _FACE_SESS["uid"]
+            started = _FACE_SESS["started"]
+            shots = list(_FACE_SESS["shots"])
+            tries = int(_FACE_SESS["tries"])
+            live = dict(_FACE_SESS.get("live") or {})
+        if state == "idle":
+            self._json({"ok": True, "state": "idle"})
+            return
+        if state in ("done", "error"):
             with _FACE_SESS_LOCK:
-                mode = _FACE_SESS["mode"]
-                state = _FACE_SESS["state"]
-                uid = _FACE_SESS["uid"]
-                started = _FACE_SESS["started"]
-                shots = list(_FACE_SESS["shots"])
-                tries = int(_FACE_SESS["tries"])
-                live = dict(_FACE_SESS.get("live") or {})
-            if state == "idle":
-                self._json({"ok": True, "state": "idle"})
-                return
-            if state in ("done", "error"):
-                with _FACE_SESS_LOCK:
-                    out = {"ok": True, "state": _FACE_SESS["state"],
-                           "msg": _FACE_SESS["msg"], "result": _FACE_SESS["result"]}
-                self._json(out)
-                return
-            if time.time() - started > 90:
-                face_cam.cam.close()
-                with _FACE_SESS_LOCK:
-                    _FACE_SESS.update({"state": "error", "msg": "太久没识别到，已自动关闭摄像头"})
-                self._json({"ok": True, "state": "error", "msg": "太久没识别到，已自动关闭摄像头"})
-                return
-            frame = face_cam.cam.grab()
-            preview = face_cam.cam.preview() if frame is not None else ""
-            if frame is None:
-                self._json({"ok": True, "state": "waiting", "msg": "摄像头还没出画面…",
-                            "preview": preview})
-                return
-            f, info = face_auth.embed_frame(frame)
-            if f is None:
-                self._json({"ok": True, "state": "scanning", "msg": str(info), "preview": preview})
-                return
-            # 每一帧都推进活体挑战：有脸就开始攒基准/记录转头幅度
-            live_ok, live_msg, live = _face_live_step(live, info)
-            with _FACE_SESS_LOCK:
-                _FACE_SESS["live"] = live
-            if mode == "login":
-                known = _face_all()
-                if not known:
-                    face_cam.cam.close()
-                    with _FACE_SESS_LOCK:
-                        _FACE_SESS.update({"state": "error", "msg": "本机还没有录入过人脸"})
-                    self._json({"ok": True, "state": "error", "msg": "本机还没有录入过人脸",
-                                "preview": preview})
-                    return
-                best_uid, best_score = None, 0.0
-                for k_uid, feat in known:
-                    sc = face_auth.similarity(f, feat)
-                    if sc > best_score:
-                        best_uid, best_score = k_uid, sc
-                if best_uid and best_score >= face_auth.MATCH_THRESHOLD:
-                    # 认出来了不等于本人站在镜头前：先过活体挑战（要求真的转一下头），
-                    # 一张打印照片或屏幕截图在这里会被卡住。
-                    if not live_ok:
-                        self._json({"ok": True, "state": "scanning", "msg": live_msg,
-                                    "score": round(best_score, 3), "liveness": False,
-                                    "preview": preview})
-                        return
-                    db = _auth_users()
-                    user = (db.get("users") or {}).get(best_uid)
-                    if not user:
-                        face_cam.cam.close()
-                        with _FACE_SESS_LOCK:
-                            _FACE_SESS.update({"state": "error", "msg": "这个账号已不存在"})
-                        self._json({"ok": True, "state": "error", "msg": "这个账号已不存在",
-                                    "preview": preview})
-                        return
-                    user["last_login"] = time.time()
-                    db["users"][best_uid] = user
-                    _auth_save(AUTH_FILE, db)
-                    tok, exp = _auth_issue_token(user, 30)
-                    face_cam.cam.close()
-                    with _FACE_SESS_LOCK:
-                        _FACE_SESS.update({
-                            "state": "done", "msg": "识别成功",
-                            "result": {"token": tok, "expires": exp,
-                                       "user": _auth_public(user),
-                                       "score": round(best_score, 3)}})
-                    logging.info("[人脸] %s 刷脸登录成功（相似度 %.3f）", user.get("name"), best_score)
-                    self._json({"ok": True, "state": "done", "msg": "识别成功",
-                                "result": {"token": tok, "expires": exp,
-                                           "user": _auth_public(user),
-                                           "score": round(best_score, 3)},
-                                "preview": preview})
-                    return
-                tries += 1
-                with _FACE_SESS_LOCK:
-                    _FACE_SESS["tries"] = tries
-                self._json({"ok": True, "state": "scanning",
-                            "msg": "没认出来，正对镜头再试（相似度 %.2f）" % best_score,
-                            "score": round(best_score, 3), "preview": preview})
-                return
-            # 录入：攒够 5 帧取平均
-            shots.append(f.tolist() if hasattr(f, "tolist") else f)
-            with _FACE_SESS_LOCK:
-                _FACE_SESS["shots"] = shots
-            if len(shots) < 5:
-                self._json({"ok": True, "state": "scanning",
-                            "msg": "还要 %d 帧，保持不动…" % (5 - len(shots)),
-                            "progress": len(shots), "preview": preview})
-                return
-            try:
-                import numpy as _np
-                avg = face_auth.average([_np.asarray(x, dtype=_np.float32).reshape(1, -1)
-                                         for x in shots])
-                _face_save(uid, avg)
-            except Exception as e:
-                face_cam.cam.close()
-                with _FACE_SESS_LOCK:
-                    _FACE_SESS.update({"state": "error", "msg": "保存失败: %s" % e})
-                self._json({"ok": True, "state": "error", "msg": "保存失败: %s" % e})
-                return
+                out = {"ok": True, "state": _FACE_SESS["state"],
+                       "msg": _FACE_SESS["msg"], "result": _FACE_SESS["result"]}
+            self._json(out)
+            return
+        if time.time() - started > 90:
             face_cam.cam.close()
             with _FACE_SESS_LOCK:
-                _FACE_SESS.update({"state": "done", "msg": "录入成功",
-                                   "result": {"enrolled": True}})
-            logging.info("[人脸] 录入完成（5 帧）")
-            self._json({"ok": True, "state": "done", "msg": "录入成功",
-                        "result": {"enrolled": True}, "preview": preview})
-        elif path == '/api/face/status':
-            q = urllib.parse.urlparse(self.path).query
-            tok = urllib.parse.parse_qs(q).get("token", [""])[0]
-            u = _auth_by_token(tok)
-            st = face_auth.status() if face_auth is not None else {"available": False, "ready": False,
-                                                                  "error": "人脸模块未加载"}
-            enrolled = _face_has(u["uid"]) if u else False
-            _allowed = _face_allowed()
-            self._json({"ok": True,
-                        "available": bool(st.get("available")) and _allowed,
-                        "bound": _allowed,
-                        "ready": st.get("ready"),
-                        "error": st.get("error") or "",
-                        "enrolled": enrolled,
-                        "registered": len(_face_all()),
-                        "threshold": getattr(face_auth, "MATCH_THRESHOLD", 0.42) if face_auth else 0})
-        elif path == '/api/auth/state':
-            db = _auth_users()
-            t = _trust_load()
-            u, why = _trust_check()
-            self._json({"ok": True,
-                        "needs_setup": len(db.get("users") or {}) == 0,
-                        "user_count": len(db.get("users") or {}),
-                        "trust": {"enabled": bool(t.get("enabled")),
-                                  "valid": bool(u),
-                                  "reason": why,
-                                  "owner": t.get("name") or "",
-                                  "os_user": _os_user()}})
-        elif path == '/api/cockpit':
-            # 驾驶舱数据源：模型 + 显卡 + CPU + 内存，全部是本机的真实读数
-            self._json(cockpit_snapshot())
-        elif path == '/api/status':
-            self._json(server_manager.status())
-        elif path == '/api/image/status':
-            # 前端轮询这个接口（GET），不要放到 do_POST 里
-            if image_service is None:
-                self._json({"ok": False, "configured": False, "running": False,
-                            "models": [], "error": "画图模块未加载"})
-            else:
-                st = image_service.status()
-                if not isinstance(st, dict):
-                    st = {"ok": False, "error": "status() 返回了非 dict"}
-                st["ok"] = True
-                port = st.get("port")
-                st["url"] = f"http://127.0.0.1:{port}" if port else ""
-                self._json(st)
-        elif path == '/api/models':
-            items = []
-            cur_path = str(CFG.get("model_file") or "")
-            cur = os.path.basename(cur_path)
-            cur_key = os.path.normcase(os.path.abspath(cur_path)) if cur_path else ""
-            seen = set()
+                _FACE_SESS.update({"state": "error", "msg": "太久没识别到，已自动关闭摄像头"})
+            self._json({"ok": True, "state": "error", "msg": "太久没识别到，已自动关闭摄像头"})
+            return
+        frame = face_cam.cam.grab()
+        preview = face_cam.cam.preview() if frame is not None else ""
+        if frame is None:
+            self._json({"ok": True, "state": "waiting", "msg": "摄像头还没出画面…",
+                        "preview": preview})
+            return
+        f, info = face_auth.embed_frame(frame)
+        if f is None:
+            self._json({"ok": True, "state": "scanning", "msg": str(info), "preview": preview})
+            return
+        # 每一帧都推进活体挑战：有脸就开始攒基准/记录转头幅度
+        live_ok, live_msg, live = _face_live_step(live, info)
+        with _FACE_SESS_LOCK:
+            _FACE_SESS["live"] = live
+        if mode == "login":
+            known = _face_all()
+            if not known:
+                face_cam.cam.close()
+                with _FACE_SESS_LOCK:
+                    _FACE_SESS.update({"state": "error", "msg": "本机还没有录入过人脸"})
+                self._json({"ok": True, "state": "error", "msg": "本机还没有录入过人脸",
+                            "preview": preview})
+                return
+            best_uid, best_score = None, 0.0
+            for k_uid, feat in known:
+                sc = face_auth.similarity(f, feat)
+                if sc > best_score:
+                    best_uid, best_score = k_uid, sc
+            if best_uid and best_score >= face_auth.MATCH_THRESHOLD:
+                # 认出来了不等于本人站在镜头前：先过活体挑战（要求真的转一下头），
+                # 一张打印照片或屏幕截图在这里会被卡住。
+                if not live_ok:
+                    self._json({"ok": True, "state": "scanning", "msg": live_msg,
+                                "score": round(best_score, 3), "liveness": False,
+                                "preview": preview})
+                    return
+                db = _auth_users()
+                user = (db.get("users") or {}).get(best_uid)
+                if not user:
+                    face_cam.cam.close()
+                    with _FACE_SESS_LOCK:
+                        _FACE_SESS.update({"state": "error", "msg": "这个账号已不存在"})
+                    self._json({"ok": True, "state": "error", "msg": "这个账号已不存在",
+                                "preview": preview})
+                    return
+                user["last_login"] = time.time()
+                db["users"][best_uid] = user
+                _auth_save(AUTH_FILE, db)
+                tok, exp = _auth_issue_token(user, 30)
+                face_cam.cam.close()
+                with _FACE_SESS_LOCK:
+                    _FACE_SESS.update({
+                        "state": "done", "msg": "识别成功",
+                        "result": {"token": tok, "expires": exp,
+                                   "user": _auth_public(user),
+                                   "score": round(best_score, 3)}})
+                logging.info("[人脸] %s 刷脸登录成功（相似度 %.3f）", user.get("name"), best_score)
+                self._json({"ok": True, "state": "done", "msg": "识别成功",
+                            "result": {"token": tok, "expires": exp,
+                                       "user": _auth_public(user),
+                                       "score": round(best_score, 3)},
+                            "preview": preview})
+                return
+            tries += 1
+            with _FACE_SESS_LOCK:
+                _FACE_SESS["tries"] = tries
+            self._json({"ok": True, "state": "scanning",
+                        "msg": "没认出来，正对镜头再试（相似度 %.2f）" % best_score,
+                        "score": round(best_score, 3), "preview": preview})
+            return
+        # 录入：攒够 5 帧取平均
+        shots.append(f.tolist() if hasattr(f, "tolist") else f)
+        with _FACE_SESS_LOCK:
+            _FACE_SESS["shots"] = shots
+        if len(shots) < 5:
+            self._json({"ok": True, "state": "scanning",
+                        "msg": "还要 %d 帧，保持不动…" % (5 - len(shots)),
+                        "progress": len(shots), "preview": preview})
+            return
+        try:
+            import numpy as _np
+            avg = face_auth.average([_np.asarray(x, dtype=_np.float32).reshape(1, -1)
+                                     for x in shots])
+            _face_save(uid, avg)
+        except Exception as e:
+            face_cam.cam.close()
+            with _FACE_SESS_LOCK:
+                _FACE_SESS.update({"state": "error", "msg": "保存失败: %s" % e})
+            self._json({"ok": True, "state": "error", "msg": "保存失败: %s" % e})
+            return
+        face_cam.cam.close()
+        with _FACE_SESS_LOCK:
+            _FACE_SESS.update({"state": "done", "msg": "录入成功",
+                               "result": {"enrolled": True}})
+        logging.info("[人脸] 录入完成（5 帧）")
+        self._json({"ok": True, "state": "done", "msg": "录入成功",
+                    "result": {"enrolled": True}, "preview": preview})
 
-            # 先定「当前到底走哪条路」：云端开着就走云端，本地模型一律不算当前。
-            # 顺序必须在建列表之前 —— 否则本地项会按 cur_key 打勾、云端项按 enabled 打勾，
-            # 两条同时成立 → 列表里出现两个 ✓（之前就是这个 bug）。
-            cloud_on, cloud_name, cloud_model, cloud_prov = False, "", "", None
-            if cloud_api is not None:
-                try:
-                    _cd = cloud_api.load()
-                    _pid = _cd["active"].get("provider") or ""
-                    _cp = cloud_api.get_provider(_pid)
-                    if _cp is not None:
-                        cloud_prov = _cp
-                        cloud_on = bool(_cd["active"].get("enabled"))
-                        cloud_name = _cp.get("name") or _pid
-                        cloud_model = _cd["active"].get("model") or ""
-                except Exception as e:
-                    logging.error("读取云端模型失败: %s", e)
-            local_active = not cloud_on   # 云端开着时本地项一律不打勾
+    def _h_api_face_status(self, path):
+        q = urllib.parse.urlparse(self.path).query
+        tok = urllib.parse.parse_qs(q).get("token", [""])[0]
+        u = _auth_by_token(tok)
+        st = face_auth.status() if face_auth is not None else {"available": False, "ready": False,
+                                                              "error": "人脸模块未加载"}
+        enrolled = _face_has(u["uid"]) if u else False
+        _allowed = _face_allowed()
+        self._json({"ok": True,
+                    "available": bool(st.get("available")) and _allowed,
+                    "bound": _allowed,
+                    "ready": st.get("ready"),
+                    "error": st.get("error") or "",
+                    "enrolled": enrolled,
+                    "registered": len(_face_all()),
+                    "threshold": getattr(face_auth, "MATCH_THRESHOLD", 0.42) if face_auth else 0})
 
-            def _size_text(nbytes):
-                try:
-                    gb = float(nbytes) / (1024 ** 3)
-                    return ("%.1f GB" % gb) if gb >= 1 else ("%d MB" % max(1, int(gb * 1024)))
-                except Exception:
-                    return ""
+    def _h_api_auth_state(self, path):
+        db = _auth_users()
+        t = _trust_load()
+        u, why = _trust_check()
+        self._json({"ok": True,
+                    "needs_setup": len(db.get("users") or {}) == 0,
+                    "user_count": len(db.get("users") or {}),
+                    "trust": {"enabled": bool(t.get("enabled")),
+                              "valid": bool(u),
+                              "reason": why,
+                              "owner": t.get("name") or "",
+                              "os_user": _os_user()}})
 
-            # 1) 历史 profile（文件已消失的直接跳过 —— 消失的模型不再出现在列表里）
-            try:
-                names = sorted(x for x in os.listdir(DATA_DIR)
-                               if x.startswith("profile_") and x.endswith(".json"))
-            except Exception:
-                names = []
-            for fn in names:
-                fp = os.path.join(DATA_DIR, fn)
-                try:
-                    with open(fp, encoding="utf-8") as f:
-                        d = json.load(f)
-                except Exception:
-                    continue
-                mf = d.get("model_file") or ""
-                if not (os.path.isfile(mf) and mf.lower().endswith(".gguf")):
-                    continue
-                k = os.path.normcase(os.path.abspath(mf))
-                if k in seen:
-                    continue
-                seen.add(k)
-                try:
-                    st = os.stat(mf)
-                except OSError:
-                    continue
-                items.append({
-                    "id": fn,
-                    "label": d.get("label") or pretty_model_label(os.path.basename(mf)),
-                    "desc": d.get("desc") or _size_text(st.st_size),
-                    "model": os.path.basename(mf),
-                    "ctx": d.get("ctx_size"),
-                    "extra": " ".join(d.get("extra_args") or []),
-                    "active": local_active and (k == cur_key),
-                    "src": "profile",
-                })
+    def _h_api_cockpit(self, path):
+        # 驾驶舱数据源：模型 + 显卡 + CPU + 内存，全部是本机的真实读数
+        self._json(cockpit_snapshot())
 
-            # 2) 自动扫描：目录里每个 gguf 都是一条可切换项，不依赖任何配置文件
-            scanned = scan_gguf_models(CFG.get("server_exe"))
-            for m in scanned:
-                k = os.path.normcase(os.path.abspath(m["path"]))
-                if k in seen:
-                    continue
-                seen.add(k)
-                items.append({
-                    "id": "auto:" + m["path"],
-                    "label": pretty_model_label(m["name"]),
-                    "desc": "自动发现 · " + _size_text(m["size"]),
-                    "model": m["name"],
-                    "ctx": CFG.get("ctx_size"),
-                    "extra": "",
-                    "active": local_active and (k == cur_key),
-                    "src": "auto",
-                })
+    def _h_api_status(self, path):
+        self._json(server_manager.status())
 
-            # 3) 云端模型：联网时可用，和本地模型混在同一个列表里，用 cloud: 前缀区分
-            if cloud_prov is not None:
-                try:
-                    for _m in (cloud_prov.get("models") or []):
-                        items.append({
-                            "id": "cloud:" + cloud_prov.get("id") + ":" + _m,
-                            "label": str(_m),
-                            "desc": ("当前在用 · " if (cloud_on and _m == cloud_model) else "") + "云端 · " + cloud_name,
-                            "model": str(_m),
-                            "ctx": None,
-                            "extra": (cloud_prov.get("protocol") or "openai"),
-                            "active": cloud_on and _m == cloud_model,
-                            "src": "cloud",
-                        })
-                except Exception as e:
-                    logging.error("列出云端模型失败: %s", e)
-
-            # 当前模型若已经不在目录里（被删/被移走），前端要能标出来
-            self._json({
-                "ok": True,
-                "models": items,
-                "current": cur,
-                "current_exists": bool(cur_key and cur_key in seen),
-                "dir": models_dir_of(CFG.get("server_exe")),
-                "scanned": len(scanned),
-                "cloud_enabled": cloud_on,
-                "cloud_name": cloud_name,
-            })
-        elif path == '/api/cloud/state':
-            if cloud_api is None:
-                return self._json({"ok": False, "error": "云端模块未加载",
-                                   "enabled": False, "providers": [], "presets": []})
-            self._json(cloud_api.state_full())
-        elif path == '/api/cloud/ping':
-            if cloud_api is None:
-                return self._json({"ok": False, "error": "云端模块未加载"})
-            self._json(cloud_api.ping())
-        elif path == '/api/kb/list':
-            self._json({"ok": True, "docs": (kb_service.list() if kb_service else [])})
-        elif path == '/api/logs':
-            _q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
-            _src = (_q.get('src') or ['server'])[0]
-            try:
-                _tail = int((_q.get('tail') or ['400'])[0])
-            except Exception:
-                _tail = 400
-            self._json(_logs_tail(_src, _tail))
-        elif path == '/api/perf':
-            self._json(_perf_info())
-        elif path == '/api/meta':
-            _mp = _llama_props()
-            self._json({
-                "model": {"path": _mp.get("model_path") or CFG.get("model_file") or "",
-                          "harmony": bool(_mp.get("harmony")),
-                          "native_tools": bool(_mp.get("native_tools")),
-                          "ok": bool(_mp.get("ok"))},
-                "vision": vision_manager.status(),
-                "mmproj_on_main": bool(CFG.get("mmproj_on_main")),
-                "sd": {"url": CFG.get("sd_url"), **media_service.sd_info()},
-                "comfy": {"url": CFG.get("comfy_url")},
-                "train": train_service.status(),
-                "lora_mounted": bool(CFG.get("lora_path")),
-                "data_dir": DATA_DIR,
-            })
-        elif path == '/api/config':
-            self._json(CFG)
-        elif path == '/api/train/status':
-            self._json(train_service.status())
-        elif path == '/api/train/log':
-            st = train_service.status()
-            self._json({"log": st["log_tail"], "running": st["running"]})
-        elif path.startswith('/api/comfy/poll/'):
-            pid = path.rsplit('/', 1)[-1]
-            self._json(media_service.comfy_poll(pid))
-        elif path.startswith('/api/comfy/workflow/'):
-            kind = path.rsplit('/', 1)[-1]
-            if kind in ('t2v', 'i2v'):
-                self._json({"workflow": media_service.load_workflow(kind)})
-            else:
-                self._json({"error": "bad kind"}, 400)
+    def _h_api_image_status(self, path):
+        # 前端轮询这个接口（GET），不要放到 do_POST 里
+        if image_service is None:
+            self._json({"ok": False, "configured": False, "running": False,
+                        "models": [], "error": "画图模块未加载"})
         else:
-            self._json({"error": "not found"}, 404)
+            st = image_service.status()
+            if not isinstance(st, dict):
+                st = {"ok": False, "error": "status() 返回了非 dict"}
+            st["ok"] = True
+            port = st.get("port")
+            st["url"] = f"http://127.0.0.1:{port}" if port else ""
+            self._json(st)
+
+    def _h_api_models(self, path):
+        items = []
+        cur_path = str(CFG.get("model_file") or "")
+        cur = os.path.basename(cur_path)
+        cur_key = os.path.normcase(os.path.abspath(cur_path)) if cur_path else ""
+        seen = set()
+
+        # 先定「当前到底走哪条路」：云端开着就走云端，本地模型一律不算当前。
+        # 顺序必须在建列表之前 —— 否则本地项会按 cur_key 打勾、云端项按 enabled 打勾，
+        # 两条同时成立 → 列表里出现两个 ✓（之前就是这个 bug）。
+        cloud_on, cloud_name, cloud_model, cloud_prov = False, "", "", None
+        if cloud_api is not None:
+            try:
+                _cd = cloud_api.load()
+                _pid = _cd["active"].get("provider") or ""
+                _cp = cloud_api.get_provider(_pid)
+                if _cp is not None:
+                    cloud_prov = _cp
+                    cloud_on = bool(_cd["active"].get("enabled"))
+                    cloud_name = _cp.get("name") or _pid
+                    cloud_model = _cd["active"].get("model") or ""
+            except Exception as e:
+                logging.error("读取云端模型失败: %s", e)
+        local_active = not cloud_on   # 云端开着时本地项一律不打勾
+
+        def _size_text(nbytes):
+            try:
+                gb = float(nbytes) / (1024 ** 3)
+                return ("%.1f GB" % gb) if gb >= 1 else ("%d MB" % max(1, int(gb * 1024)))
+            except Exception:
+                return ""
+
+        # 1) 历史 profile（文件已消失的直接跳过 —— 消失的模型不再出现在列表里）
+        try:
+            names = sorted(x for x in os.listdir(DATA_DIR)
+                           if x.startswith("profile_") and x.endswith(".json"))
+        except Exception:
+            names = []
+        for fn in names:
+            fp = os.path.join(DATA_DIR, fn)
+            try:
+                with open(fp, encoding="utf-8") as f:
+                    d = json.load(f)
+            except Exception:
+                continue
+            mf = d.get("model_file") or ""
+            if not (os.path.isfile(mf) and mf.lower().endswith(".gguf")):
+                continue
+            k = os.path.normcase(os.path.abspath(mf))
+            if k in seen:
+                continue
+            seen.add(k)
+            try:
+                st = os.stat(mf)
+            except OSError:
+                continue
+            items.append({
+                "id": fn,
+                "label": d.get("label") or pretty_model_label(os.path.basename(mf)),
+                "desc": d.get("desc") or _size_text(st.st_size),
+                "model": os.path.basename(mf),
+                "ctx": d.get("ctx_size"),
+                "extra": " ".join(d.get("extra_args") or []),
+                "active": local_active and (k == cur_key),
+                "src": "profile",
+            })
+
+        # 2) 自动扫描：目录里每个 gguf 都是一条可切换项，不依赖任何配置文件
+        scanned = scan_gguf_models(CFG.get("server_exe"))
+        for m in scanned:
+            k = os.path.normcase(os.path.abspath(m["path"]))
+            if k in seen:
+                continue
+            seen.add(k)
+            items.append({
+                "id": "auto:" + m["path"],
+                "label": pretty_model_label(m["name"]),
+                "desc": "自动发现 · " + _size_text(m["size"]),
+                "model": m["name"],
+                "ctx": CFG.get("ctx_size"),
+                "extra": "",
+                "active": local_active and (k == cur_key),
+                "src": "auto",
+            })
+
+        # 3) 云端模型：联网时可用，和本地模型混在同一个列表里，用 cloud: 前缀区分
+        if cloud_prov is not None:
+            try:
+                for _m in (cloud_prov.get("models") or []):
+                    items.append({
+                        "id": "cloud:" + cloud_prov.get("id") + ":" + _m,
+                        "label": str(_m),
+                        "desc": ("当前在用 · " if (cloud_on and _m == cloud_model) else "") + "云端 · " + cloud_name,
+                        "model": str(_m),
+                        "ctx": None,
+                        "extra": (cloud_prov.get("protocol") or "openai"),
+                        "active": cloud_on and _m == cloud_model,
+                        "src": "cloud",
+                    })
+            except Exception as e:
+                logging.error("列出云端模型失败: %s", e)
+
+        # 当前模型若已经不在目录里（被删/被移走），前端要能标出来
+        self._json({
+            "ok": True,
+            "models": items,
+            "current": cur,
+            "current_exists": bool(cur_key and cur_key in seen),
+            "dir": models_dir_of(CFG.get("server_exe")),
+            "scanned": len(scanned),
+            "cloud_enabled": cloud_on,
+            "cloud_name": cloud_name,
+        })
+
+    def _h_api_cloud_state(self, path):
+        if cloud_api is None:
+            return self._json({"ok": False, "error": "云端模块未加载",
+                               "enabled": False, "providers": [], "presets": []})
+        self._json(cloud_api.state_full())
+
+    def _h_api_cloud_ping(self, path):
+        if cloud_api is None:
+            return self._json({"ok": False, "error": "云端模块未加载"})
+        self._json(cloud_api.ping())
+
+    def _h_api_kb_list(self, path):
+        self._json({"ok": True, "docs": (kb_service.list() if kb_service else [])})
+
+    def _h_api_logs(self, path):
+        _q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+        _src = (_q.get('src') or ['server'])[0]
+        try:
+            _tail = int((_q.get('tail') or ['400'])[0])
+        except Exception:
+            _tail = 400
+        self._json(_logs_tail(_src, _tail))
+
+    def _h_api_perf(self, path):
+        self._json(_perf_info())
+
+    def _h_api_meta(self, path):
+        _mp = _llama_props()
+        self._json({
+            "model": {"path": _mp.get("model_path") or CFG.get("model_file") or "",
+                      "harmony": bool(_mp.get("harmony")),
+                      "native_tools": bool(_mp.get("native_tools")),
+                      "ok": bool(_mp.get("ok"))},
+            "vision": vision_manager.status(),
+            "mmproj_on_main": bool(CFG.get("mmproj_on_main")),
+            "sd": {"url": CFG.get("sd_url"), **media_service.sd_info()},
+            "comfy": {"url": CFG.get("comfy_url")},
+            "train": train_service.status(),
+            "lora_mounted": bool(CFG.get("lora_path")),
+            "data_dir": DATA_DIR,
+        })
+
+    def _h_api_config(self, path):
+        self._json(CFG)
+
+    def _h_api_train_status(self, path):
+        self._json(train_service.status())
+
+    def _h_api_train_log(self, path):
+        st = train_service.status()
+        self._json({"log": st["log_tail"], "running": st["running"]})
+
+    def _h_api_comfy_poll_prefix(self, path):
+        pid = path.rsplit('/', 1)[-1]
+        self._json(media_service.comfy_poll(pid))
+
+    def _h_api_comfy_workflow_prefix(self, path):
+        kind = path.rsplit('/', 1)[-1]
+        if kind in ('t2v', 'i2v'):
+            self._json({"workflow": media_service.load_workflow(kind)})
+        else:
+            self._json({"error": "bad kind"}, 400)
 
     def _origin_ok(self):
         """防 CSRF：本 API 无鉴权，任意网页都能用 text/plain 的简单请求打到 127.0.0.1。
