@@ -34,20 +34,8 @@ import subprocess
 import sys
 import time
 
-VIEW_ONLY = 0
-WORKSPACE = 1
-FULL = 2
-
-TIER_NAMES = {
-    VIEW_ONLY: "仅可查看",
-    WORKSPACE: "工作区内修改",
-    FULL: "完全权限",
-}
-TIER_DESC = {
-    VIEW_ONLY: "只能和我聊天、分析你粘贴的内容；不允许执行任何命令或改动文件。",
-    WORKSPACE: "可以在工作区目录内执行命令（读写该目录下的文件）。",
-    FULL: "可以执行任意命令。",
-}
+# 档位常量统一在 zx_tiers 里定义（这里再导出，老代码 from agent_tools import 照样能用）
+from zx_tiers import FULL, TIER_DESC, TIER_NAMES, VIEW_ONLY, WORKSPACE, normalize_tier  # noqa: E402
 
 _ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_WORKDIR = os.path.join(_ROOT_DIR, "workspace")
@@ -122,14 +110,6 @@ _CMD_METACHARS = set("&|<>^%!()" + chr(96) + "\n\r\t")
 
 class Denied(Exception):
     """命令被权限策略拒绝。"""
-
-
-def normalize_tier(v):
-    try:
-        n = int(v)
-    except Exception:
-        return VIEW_ONLY          # 默认最保守
-    return n if n in (VIEW_ONLY, WORKSPACE, FULL) else VIEW_ONLY
 
 
 def ensure_workdir(path):

@@ -35,9 +35,8 @@ import os
 import time
 from ctypes import wintypes
 
-VIEW_ONLY = 0
-WORKSPACE = 1
-FULL = 2
+# 档位常量统一在 zx_tiers 里定义
+from zx_tiers import FULL, VIEW_ONLY, WORKSPACE  # noqa: E402
 
 MAX_UI_ITEMS = 120
 MAX_UI_CHARS = 6000

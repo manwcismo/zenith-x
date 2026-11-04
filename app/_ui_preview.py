@@ -4454,13 +4454,20 @@ def fh_read(fp):
     with open(fp, 'rb') as f:
         return f.read()
 
-def build_page(mode):
+def load_html():
+    """页面模板现在在 web/index.html；老布局是把字面量写在 ZenithX.py 里。"""
+    p = os.path.join(HERE, "web", "index.html")
+    if os.path.isfile(p):
+        return io.open(p, encoding="utf-8").read()
     src = io.open(os.path.join(HERE, "ZenithX.py"), encoding="utf-8").read()
     tree = ast.parse(src)
-    html = [n.value.value for n in tree.body
+    return [n.value.value for n in tree.body
             if isinstance(n, ast.Assign)
             and any(getattr(t, "id", None) == "html_content" for t in n.targets)][0]
-    page = qp.render_index(html)
+
+
+def build_page(mode):
+    page = qp.render_index(load_html())
     if mode == "avatar":
         # 必须在应用脚本执行前把脏数据写进 localStorage，否则复现不出来
         k = page.find("<head>")

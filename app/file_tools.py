@@ -22,9 +22,8 @@ import shutil
 import sys
 import time
 
-VIEW_ONLY = 0
-WORKSPACE = 1
-FULL = 2
+# 档位常量统一在 zx_tiers 里定义
+from zx_tiers import FULL, VIEW_ONLY, WORKSPACE  # noqa: E402
 
 MAX_READ = 200_000        # 单次读取字符上限
 MAX_WRITE = 2_000_000     # 单次写入字符上限
