@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>ZENITH-X</title>
 <link rel="icon" href="/logo?v=3" type="image/png">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/atom-one-dark.min.css">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/marked/4.3.0/marked.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/highlight.min.js"></script>
+<link rel="stylesheet" href="/vendor/lib/atom-one-dark-11.8.0.min.css">
+<script src="/vendor/lib/marked-4.3.0.min.js"></script>
+<script src="/vendor/lib/highlight-11.8.0.min.js"></script>
 <style>
 :root{
   --font-family:"Microsoft YaHei",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
@@ -5346,8 +5346,8 @@ textarea.tpe-input{min-height:88px;resize:vertical;line-height:1.6}
   font-family:Georgia,serif;pointer-events:none}
 
 /* 欢迎标题：极轻的呼吸，不死板 */
-.welcome-title{animation:wtBreathe 6s ease-in-out infinite}
-@keyframes wtBreathe{0%,100%{letter-spacing:.02em;opacity:1}50%{letter-spacing:.045em;opacity:.86}}
+.welcome-title{letter-spacing:.028em;animation:wtBreathe 6s ease-in-out infinite;will-change:opacity}
+@keyframes wtBreathe{0%,100%{opacity:1}50%{opacity:.86}}
 /* 模板图标 hover 转一下 */
 .tpl-card:hover .tpl-ico{transform:rotate(-8deg) scale(1.08)}
 .tpl-ico{transition:transform .22s var(--bounce)}
