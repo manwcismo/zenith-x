@@ -817,104 +817,10 @@ zx_llama.bind(sys.modules[__name__])
 
 server_manager = LlamaServerManager()
 
-class VisionServerManager(LlamaServerManager):
-    """独立的视觉模型服务（Qwen2.5-VL / Qwen3-VL 的 GGUF + mmproj），跑在另一个端口。"""
+import zx_vision
+from zx_vision import VisionServerManager
+zx_vision.bind(sys.modules[__name__])
 
-    def is_port_open(self, port=None):
-        port = CFG.get("vision_port", 8082)
-        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-            s.settimeout(0.5)
-            return s.connect_ex((CFG["host"], port)) == 0
-
-    def configured(self):
-        return bool(CFG.get("vision_model") and CFG.get("mmproj")
-                    and os.path.exists(CFG["vision_model"])
-                    and os.path.exists(CFG["mmproj"])
-                    and os.path.exists(CFG["server_exe"]))
-
-    def build_cmd(self):
-        # 视觉模型上显卡：3B 的 VL + mmproj 只占 2~3G 显存。
-        # 但主模型开到 64K 后几乎吃满 12G（实测剩不到 500M），这时再上卡必然 OOM，
-        # 所以先看一眼剩余显存，不够就自动退回 CPU —— 识图慢一点，但不会起不来。
-        ngl = int(CFG.get("vision_gpu_layers", 99) or 0)
-        _free = _gpu_free_mib()
-        if ngl > 0 and _free is not None and _free < 3600:
-            logging.info("显存仅剩 %s MiB，视觉模型本次改用 CPU（避免与主模型抢显存）", _free)
-            ngl = 0
-        return [
-            CFG["server_exe"], "-m", CFG["vision_model"],
-            "--mmproj", CFG["mmproj"],
-            "--host", CFG["host"], "--port", str(CFG.get("vision_port", 8082)),
-            "-ngl", str(ngl), "-c", "8192",
-            "--batch-size", "512", "--ubatch-size", "256",
-            "--cache-type-k", "q8_0", "--cache-type-v", "q8_0",
-            "--jinja",
-        ]
-
-    def ensure_running(self, timeout=180):
-        """按需拉起视觉服务；已在运行则立即返回。阻塞等待就绪，最多 timeout 秒。"""
-        if not self.configured():
-            return False
-        if self.is_port_open():
-            self.is_running = True
-            return True
-        # 只允许一个启动线程：VL 模型加载要几十秒，期间端口一直是关闭的，
-        # 重复调用（例如用户连按两次回车）会拉起第二个 llama-server，
-        # 而我们只跟踪 self.process 里的那一个，另一个会变成孤儿进程白占显存。
-        with self._start_lock:
-            already = self.process is not None and self.process.poll() is None
-            if not already:
-                threading.Thread(target=self.start_server, daemon=True).start()
-        deadline = time.time() + timeout
-        while time.time() < deadline:
-            if self.is_port_open():
-                return True
-            time.sleep(0.15)
-        return False
-
-    def start_server(self):
-        if not self.configured():
-            logging.info("未配置视觉模型/mmproj，跳过视觉服务。")
-            return
-        if self.is_port_open():
-            self.is_running = True
-            return
-        # 同样加锁：/api/vision/start 与 /api/vision/ensure 可能同时到达
-        with self._start_lock:
-            if self.process is not None and self.process.poll() is None:
-                logging.info("视觉模型已在启动中，跳过重复启动。")
-                return
-            cmd = self.build_cmd()
-        exe_dir = os.path.dirname(CFG["server_exe"])
-        kwargs = dict(cwd=exe_dir, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        if sys.platform == "win32":
-            kwargs["creationflags"] = subprocess.CREATE_NO_WINDOW
-        try:
-            self.process = subprocess.Popen(cmd, **kwargs)
-            self.is_running = True
-            self.started_at = time.time()
-            logging.info("视觉模型服务启动中...")
-            for _ in range(600):
-                if self.is_port_open():
-                    logging.info("视觉模型服务已就绪！")
-                    return
-                if self.process.poll() is not None:
-                    logging.error("视觉模型进程意外退出。")
-                    self.is_running = False
-                    return
-                time.sleep(0.15)
-        except Exception as e:
-            logging.error(f"启动视觉模型异常: {e}")
-
-    def status(self):
-        return {
-            "running": self.is_port_open(),
-            "configured": self.configured(),
-            "port": CFG.get("vision_port", 8082),
-            "model": os.path.basename(CFG.get("vision_model", "")),
-            "mmproj": os.path.basename(CFG.get("mmproj", "")),
-            "endpoint": CFG.get("vision_endpoint", ""),
-        }
 
 vision_manager = VisionServerManager()
 
