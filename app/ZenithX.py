@@ -3127,6 +3127,76 @@ def _get_dispatch(path):
 
 
 
+_POST_ROUTES = [
+    (lambda path: bool((path.startswith('/api/plugins') or path.startswith('/plugins/')) and zx_plugins is not None), '_p_plugins'),
+    (lambda path: path == '/api/cloud/provider/save', '_p_api_cloud_provider_save'),
+    (lambda path: path == '/api/cloud/provider/delete', '_p_api_cloud_provider_delete'),
+    (lambda path: path == '/api/cloud/ping', '_p_api_cloud_ping'),
+    (lambda path: path == '/api/cloud/models', '_p_api_cloud_models'),
+    (lambda path: path == '/api/cloud/activate', '_p_api_cloud_activate'),
+    (lambda path: path == '/api/cloud/chat', '_p_api_cloud_chat'),
+    (lambda path: path == '/api/restart', '_p_api_restart'),
+    (lambda path: path == '/api/auth/register', '_p_api_auth_register'),
+    (lambda path: path == '/api/auth/login', '_p_api_auth_login'),
+    (lambda path: path == '/api/auth/logout', '_p_api_auth_logout'),
+    (lambda path: path == '/api/auth/trust', '_p_api_auth_trust'),
+    (lambda path: path == '/api/lock/set', '_p_api_lock_set'),
+    (lambda path: path == '/api/lock/verify', '_p_api_lock_verify'),
+    (lambda path: path == '/api/lock/toggle', '_p_api_lock_toggle'),
+    (lambda path: path == '/api/lock/lock', '_p_api_lock_lock'),
+    (lambda path: path == '/api/lock/remove', '_p_api_lock_remove'),
+    (lambda path: path == '/api/face/enroll', '_p_api_face_enroll'),
+    (lambda path: path == '/api/face/cam/start', '_p_api_face_cam_start'),
+    (lambda path: path == '/api/face/cam/stop', '_p_api_face_cam_stop'),
+    (lambda path: path == '/api/face/login', '_p_api_face_login'),
+    (lambda path: path == '/api/face/remove', '_p_api_face_remove'),
+    (lambda path: path == '/api/touch', '_p_api_touch'),
+    (lambda path: path == '/api/winmode', '_p_api_winmode'),
+    (lambda path: path == '/api/model/unload', '_p_api_model_unload'),
+    (lambda path: path == '/api/model/load', '_p_api_model_load'),
+    (lambda path: path == '/api/models/switch', '_p_api_models_switch'),
+    (lambda path: path == '/api/reasoning', '_p_api_reasoning'),
+    (lambda path: path == '/api/agent/tool', '_p_api_agent_tool'),
+    (lambda path: path == '/api/agent/run', '_p_api_agent_run'),
+    (lambda path: path == '/api/agent/check', '_p_api_agent_check'),
+    (lambda path: path == '/api/image/start', '_p_api_image_start'),
+    (lambda path: path == '/api/image/stop', '_p_api_image_stop'),
+    (lambda path: path == '/api/image/txt2img', '_p_api_image_txt2img'),
+    (lambda path: path == '/api/perf/bench', '_p_api_perf_bench'),
+    (lambda path: path == '/api/config', '_p_api_config'),
+    (lambda path: path == '/api/vision/start', '_p_api_vision_start'),
+    (lambda path: path == '/api/vision/ensure', '_p_api_vision_ensure'),
+    (lambda path: path == '/api/vision/stop', '_p_api_vision_stop'),
+    (lambda path: path == '/api/media/upload', '_p_api_media_upload'),
+    (lambda path: path == '/api/sd/txt2img', '_p_api_sd_txt2img'),
+    (lambda path: path == '/api/sd/img2img', '_p_api_sd_img2img'),
+    (lambda path: path == '/api/sd/info', '_p_api_sd_info'),
+    (lambda path: path == '/api/comfy/t2v', '_p_api_comfy_t2v'),
+    (lambda path: path == '/api/comfy/i2v', '_p_api_comfy_i2v'),
+    (lambda path: path.startswith('/api/comfy/poll/'), '_p_api_comfy_poll_prefix'),
+    (lambda path: path.startswith('/api/comfy/workflow/'), '_p_api_comfy_workflow_prefix'),
+    (lambda path: path == '/api/media/upload_raw', '_p_api_media_upload_raw'),
+    (lambda path: path == '/api/kb/add', '_p_api_kb_add'),
+    (lambda path: path == '/api/kb/search', '_p_api_kb_search'),
+    (lambda path: path == '/api/kb/list', '_p_api_kb_list'),
+    (lambda path: path == '/api/logs', '_p_api_logs'),
+    (lambda path: path == '/api/kb/delete', '_p_api_kb_delete'),
+    (lambda path: path == '/api/file/preview', '_p_api_file_preview'),
+    (lambda path: path == '/api/train/sample', '_p_api_train_sample'),
+    (lambda path: path == '/api/train/examples', '_p_api_train_examples'),
+    (lambda path: path == '/api/train/clean', '_p_api_train_clean'),
+    (lambda path: path == '/api/train/rate', '_p_api_train_rate'),
+    (lambda path: path == '/api/train/export', '_p_api_train_export'),
+    (lambda path: path == '/api/train/start', '_p_api_train_start'),
+    (lambda path: path == '/api/train/stop', '_p_api_train_stop'),
+    (lambda path: path == '/api/train/toggle', '_p_api_train_toggle'),
+    (lambda path: path == '/api/train/apply-lora', '_p_api_train_apply_lora'),
+    (lambda path: path == '/api/train/gen-script', '_p_api_train_gen_script'),
+    (lambda path: path == '/api/train/open-folder', '_p_api_train_open_folder'),
+]
+
+_NEXT = object()
+
 class Handler(BaseHTTPRequestHandler):
     def _json(self, obj, code=200):
         body = json.dumps(obj, ensure_ascii=False).encode('utf-8')
@@ -3793,878 +3863,953 @@ class Handler(BaseHTTPRequestHandler):
         try:
             # 插件子系统：工具执行（/api/plugins/run）和开关都是 POST，必须在这里先分流，
             # 否则会一路落到最后的 404。handle() 返回 True 表示它已经写出响应。
-            if (path.startswith('/api/plugins') or path.startswith('/plugins/')) and zx_plugins is not None:
-                if zx_plugins.handle(self, path):
-                    return
-            if path == '/api/cloud/provider/save':
-                if cloud_api is None:
-                    return self._json({"ok": False, "error": "云端模块未加载"}, 503)
-                d = self._read_json() or {}
-                name = str(d.get("name") or "").strip()
-                base = str(d.get("base_url") or "").strip()
-                if not name:
-                    return self._json({"ok": False, "error": "起个名字吧"}, 400)
-                if not re.match(r'^https?://', base):
-                    return self._json({"ok": False, "error": "地址要以 http(s):// 开头"}, 400)
-                try:
-                    p = cloud_api.upsert_provider(
-                        str(d.get("id") or ""), name,
-                        str(d.get("protocol") or "openai"), base,
-                        str(d.get("api_key") or ""), d.get("models"),
-                        key_keep=bool(d.get("key_keep")))
-                except Exception as e:
-                    logging.error("保存云端服务失败: %s", traceback.format_exc())
-                    return self._json({"ok": False, "error": str(e)[:200]}, 500)
-                return self._json({"ok": True, "provider": cloud_api.public(p)})
-            if path == '/api/cloud/provider/delete':
-                if cloud_api is None:
-                    return self._json({"ok": False, "error": "云端模块未加载"}, 503)
-                d = self._read_json() or {}
-                ok = cloud_api.delete_provider(str(d.get("id") or ""))
-                return self._json({"ok": ok})
-            if path == '/api/cloud/ping':
-                if cloud_api is None:
-                    return self._json({"ok": False, "error": "云端模块未加载"}, 503)
-                d = self._read_json() or {}
-                return self._json(cloud_api.ping(str(d.get("provider") or "") or None))
-            if path == '/api/cloud/models':
-                if cloud_api is None:
-                    return self._json({"ok": False, "error": "云端模块未加载"}, 503)
-                d = self._read_json() or {}
-                pid = str(d.get("id") or "")
-                if pid:
-                    p = cloud_api.get_provider(pid)
-                    if p is None:
-                        return self._json({"ok": False, "error": "服务不存在"}, 404)
-                    base, key, proto = p.get("base_url"), p.get("api_key"), p.get("protocol")
-                else:
-                    base, key = str(d.get("base_url") or ""), str(d.get("api_key") or "")
-                    proto = str(d.get("protocol") or "openai")
-                    if not re.match(r'^https?://', base):
-                        return self._json({"ok": False, "error": "地址要以 http(s):// 开头"}, 400)
-                names, err = cloud_api.fetch_models(base, key, proto)
-                if pid and names:
-                    try:
-                        cloud_api.upsert_provider(pid, None, proto, base, None,
-                                                  models=names, key_keep=True)
-                    except Exception:
-                        pass
-                return self._json({"ok": bool(names), "models": names, "error": err or ""})
-            if path == '/api/cloud/activate':
-                if cloud_api is None:
-                    return self._json({"ok": False, "error": "云端模块未加载"}, 503)
-                d = self._read_json() or {}
-                pid = str(d.get("id") or "")
-                p = cloud_api.activate(pid, d.get("model"), d.get("enabled"))
-                if p is None:
-                    # 空 id = 关掉云端，回到本地模型
-                    _cloud_deactivate()
-                    return self._json({"ok": True, "enabled": False})
-                en = cloud_api.load()["active"].get("enabled")
-                logging.info("[云端] 切换到 %s / %s（enabled=%s）",
-                             p.get("name"), (d.get("model") or ""), en)
-                return self._json({"ok": True, "enabled": bool(en),
-                                   "provider": p.get("id"),
-                                   "model": cloud_api.load()["active"].get("model")})
-            if path == '/api/cloud/chat':
-                # 云端对话代理：密钥留在服务端，前端只发 OpenAI 形状的请求体。
-                # 流式按 SSE 原样（Anthropic 已转换）吐回去，前端解析代码不用改。
-                if cloud_api is None:
-                    return self._json({"ok": False, "error": "云端模块未加载"}, 503)
-                d = self._read_json() or {}
-                if not isinstance(d, dict):
-                    return self._json({"ok": False, "error": "bad body"}, 400)
-                p, model, err = cloud_api.active_pair(str(d.get("provider") or "") or None,
-                                                      str(d.get("model") or "") or None)
-                if p is None:
-                    return self._json({"ok": False, "error": err or "云端未启用"}, 400)
-                stream = bool(d.get("stream", True))
-                if not stream:
-                    data, e2 = cloud_api.chat_once(p, model, d, timeout=300)
-                    if e2:
-                        return self._json({"ok": False, "error": e2}, 502)
-                    if isinstance(data, dict):
-                        data["ok"] = True
-                    return self._json(data)
-                return self._stream_cloud(p, model, d)
-            if path == '/api/restart':
-                ok = server_manager.restart_server()
-                return self._json({"ok": ok})
-            if path == '/api/auth/register':
-                d = self._read_json() or {}
-                name = str(d.get("username") or "").strip()
-                pwd = str(d.get("password") or "")
-                if not re.fullmatch(r"[\w\u4e00-\u9fa5.\-]{2,24}", name):
-                    return self._json({"ok": False, "error": "用户名 2-24 位，只能用中英文、数字、. _ -"}, 400)
-                if len(pwd) < 6:
-                    return self._json({"ok": False, "error": "密码至少 6 位"}, 400)
-                if _auth_find(name):
-                    return self._json({"ok": False, "error": "这个用户名已经有人用了"}, 400)
-                salt, h = _hash_pwd(pwd)
-                uid = "u_" + uuid.uuid4().hex[:12]
+            return self._post_dispatch(path)
+        except Exception as e:
+            logging.error("API 异常: " + traceback.format_exc())
+            return self._json({"error": str(e)}, 500)
+
+
+    def _p_plugins(self, path):
+        if zx_plugins.handle(self, path):
+            return True
+        return _NEXT
+
+    def _p_api_cloud_provider_save(self, path):
+        if cloud_api is None:
+            return self._json({"ok": False, "error": "云端模块未加载"}, 503)
+        d = self._read_json() or {}
+        name = str(d.get("name") or "").strip()
+        base = str(d.get("base_url") or "").strip()
+        if not name:
+            return self._json({"ok": False, "error": "起个名字吧"}, 400)
+        if not re.match(r'^https?://', base):
+            return self._json({"ok": False, "error": "地址要以 http(s):// 开头"}, 400)
+        try:
+            p = cloud_api.upsert_provider(
+                str(d.get("id") or ""), name,
+                str(d.get("protocol") or "openai"), base,
+                str(d.get("api_key") or ""), d.get("models"),
+                key_keep=bool(d.get("key_keep")))
+        except Exception as e:
+            logging.error("保存云端服务失败: %s", traceback.format_exc())
+            return self._json({"ok": False, "error": str(e)[:200]}, 500)
+        return self._json({"ok": True, "provider": cloud_api.public(p)})
+
+    def _p_api_cloud_provider_delete(self, path):
+        if cloud_api is None:
+            return self._json({"ok": False, "error": "云端模块未加载"}, 503)
+        d = self._read_json() or {}
+        ok = cloud_api.delete_provider(str(d.get("id") or ""))
+        return self._json({"ok": ok})
+
+    def _p_api_cloud_ping(self, path):
+        if cloud_api is None:
+            return self._json({"ok": False, "error": "云端模块未加载"}, 503)
+        d = self._read_json() or {}
+        return self._json(cloud_api.ping(str(d.get("provider") or "") or None))
+
+    def _p_api_cloud_models(self, path):
+        if cloud_api is None:
+            return self._json({"ok": False, "error": "云端模块未加载"}, 503)
+        d = self._read_json() or {}
+        pid = str(d.get("id") or "")
+        if pid:
+            p = cloud_api.get_provider(pid)
+            if p is None:
+                return self._json({"ok": False, "error": "服务不存在"}, 404)
+            base, key, proto = p.get("base_url"), p.get("api_key"), p.get("protocol")
+        else:
+            base, key = str(d.get("base_url") or ""), str(d.get("api_key") or "")
+            proto = str(d.get("protocol") or "openai")
+            if not re.match(r'^https?://', base):
+                return self._json({"ok": False, "error": "地址要以 http(s):// 开头"}, 400)
+        names, err = cloud_api.fetch_models(base, key, proto)
+        if pid and names:
+            try:
+                cloud_api.upsert_provider(pid, None, proto, base, None,
+                                          models=names, key_keep=True)
+            except Exception:
+                pass
+        return self._json({"ok": bool(names), "models": names, "error": err or ""})
+
+    def _p_api_cloud_activate(self, path):
+        if cloud_api is None:
+            return self._json({"ok": False, "error": "云端模块未加载"}, 503)
+        d = self._read_json() or {}
+        pid = str(d.get("id") or "")
+        p = cloud_api.activate(pid, d.get("model"), d.get("enabled"))
+        if p is None:
+            # 空 id = 关掉云端，回到本地模型
+            _cloud_deactivate()
+            return self._json({"ok": True, "enabled": False})
+        en = cloud_api.load()["active"].get("enabled")
+        logging.info("[云端] 切换到 %s / %s（enabled=%s）",
+                     p.get("name"), (d.get("model") or ""), en)
+        return self._json({"ok": True, "enabled": bool(en),
+                           "provider": p.get("id"),
+                           "model": cloud_api.load()["active"].get("model")})
+
+    def _p_api_cloud_chat(self, path):
+        # 云端对话代理：密钥留在服务端，前端只发 OpenAI 形状的请求体。
+        # 流式按 SSE 原样（Anthropic 已转换）吐回去，前端解析代码不用改。
+        if cloud_api is None:
+            return self._json({"ok": False, "error": "云端模块未加载"}, 503)
+        d = self._read_json() or {}
+        if not isinstance(d, dict):
+            return self._json({"ok": False, "error": "bad body"}, 400)
+        p, model, err = cloud_api.active_pair(str(d.get("provider") or "") or None,
+                                              str(d.get("model") or "") or None)
+        if p is None:
+            return self._json({"ok": False, "error": err or "云端未启用"}, 400)
+        stream = bool(d.get("stream", True))
+        if not stream:
+            data, e2 = cloud_api.chat_once(p, model, d, timeout=300)
+            if e2:
+                return self._json({"ok": False, "error": e2}, 502)
+            if isinstance(data, dict):
+                data["ok"] = True
+            return self._json(data)
+        return self._stream_cloud(p, model, d)
+
+    def _p_api_restart(self, path):
+        ok = server_manager.restart_server()
+        return self._json({"ok": ok})
+
+    def _p_api_auth_register(self, path):
+        d = self._read_json() or {}
+        name = str(d.get("username") or "").strip()
+        pwd = str(d.get("password") or "")
+        if not re.fullmatch(r"[\w\u4e00-\u9fa5.\-]{2,24}", name):
+            return self._json({"ok": False, "error": "用户名 2-24 位，只能用中英文、数字、. _ -"}, 400)
+        if len(pwd) < 6:
+            return self._json({"ok": False, "error": "密码至少 6 位"}, 400)
+        if _auth_find(name):
+            return self._json({"ok": False, "error": "这个用户名已经有人用了"}, 400)
+        salt, h = _hash_pwd(pwd)
+        uid = "u_" + uuid.uuid4().hex[:12]
+        db = _auth_users()
+        db["users"][uid] = {
+            "uid": uid, "name": name, "salt": salt, "hash": h,
+            "created": time.time(), "last_login": time.time(),
+        }
+        _auth_save(AUTH_FILE, db)
+        u = db["users"][uid]
+        _trust_autofill(u)
+        tok, exp = _auth_issue_token(u, 30)
+        logging.info("[登录] 新建账号 %s", name)
+        return self._json({"ok": True, "token": tok, "expires": exp,
+                           "user": _auth_public(u)})
+
+    def _p_api_auth_login(self, path):
+        d = self._read_json() or {}
+        name = str(d.get("username") or "").strip()
+        pwd = str(d.get("password") or "")
+        remember = bool(d.get("remember", True))
+        u = _auth_find(name)
+        if not u or not _verify_pwd(pwd, u.get("salt"), u.get("hash")):
+            return self._json({"ok": False, "error": "用户名或密码不对"}, 401)
+        db = _auth_users()
+        u["last_login"] = time.time()
+        db["users"][u["uid"]] = u
+        _auth_save(AUTH_FILE, db)
+        _trust_autofill(u)
+        _lock_clear()
+        tok, exp = _auth_issue_token(u, 30 if remember else 1)
+        logging.info("[登录] %s 登录成功", name)
+        return self._json({"ok": True, "token": tok, "expires": exp,
+                           "user": _auth_public(u)})
+
+    def _p_api_auth_logout(self, path):
+        d = self._read_json() or {}
+        tok = str(d.get("token") or "")
+        u = _auth_by_token(tok)
+        with _AUTH_LOCK:
+            _AUTH_TOKENS.pop(tok, None)
+        # 退出登录视为"换人了"：撤掉本机免登录，
+        # 下次用密码/人脸登录时会重新把那个人登记成主人。
+        try:
+            if u:
                 db = _auth_users()
-                db["users"][uid] = {
-                    "uid": uid, "name": name, "salt": salt, "hash": h,
-                    "created": time.time(), "last_login": time.time(),
-                }
+                t = db.get("trust")
+                if isinstance(t, dict) and t.get("uid") == u.get("uid"):
+                    db.pop("trust", None)
+                    _auth_save(AUTH_FILE, db)
+                    logging.info("[登录] %s 退出，已撤销本机免登录", u.get("name"))
+        except Exception:
+            pass
+        return self._json({"ok": True})
+
+    def _p_api_auth_trust(self, path):
+        # 开/关"本机免登录"。开启时把当前登录账号登记为这台电脑的主人。
+        d = self._read_json() or {}
+        u = _auth_by_token(str(d.get("token") or ""))
+        if not u:
+            return self._json({"ok": False, "error": "登录已过期，请重新登录"}, 401)
+        on = bool(d.get("enabled", True))
+        if on:
+            _trust_setup(u, True)
+        else:
+            db = _auth_users()
+            t = db.get("trust")
+            if isinstance(t, dict):
+                t["enabled"] = False
+                db["trust"] = t
                 _auth_save(AUTH_FILE, db)
-                u = db["users"][uid]
-                _trust_autofill(u)
-                tok, exp = _auth_issue_token(u, 30)
-                logging.info("[登录] 新建账号 %s", name)
-                return self._json({"ok": True, "token": tok, "expires": exp,
-                                   "user": _auth_public(u)})
-            if path == '/api/auth/login':
-                d = self._read_json() or {}
-                name = str(d.get("username") or "").strip()
-                pwd = str(d.get("password") or "")
-                remember = bool(d.get("remember", True))
-                u = _auth_find(name)
-                if not u or not _verify_pwd(pwd, u.get("salt"), u.get("hash")):
-                    return self._json({"ok": False, "error": "用户名或密码不对"}, 401)
-                db = _auth_users()
-                u["last_login"] = time.time()
-                db["users"][u["uid"]] = u
-                _auth_save(AUTH_FILE, db)
-                _trust_autofill(u)
-                _lock_clear()
-                tok, exp = _auth_issue_token(u, 30 if remember else 1)
-                logging.info("[登录] %s 登录成功", name)
-                return self._json({"ok": True, "token": tok, "expires": exp,
-                                   "user": _auth_public(u)})
-            if path == '/api/auth/logout':
-                d = self._read_json() or {}
-                tok = str(d.get("token") or "")
-                u = _auth_by_token(tok)
-                with _AUTH_LOCK:
-                    _AUTH_TOKENS.pop(tok, None)
-                # 退出登录视为"换人了"：撤掉本机免登录，
-                # 下次用密码/人脸登录时会重新把那个人登记成主人。
+        logging.info("[登录] 本机免登录 %s（%s）", "开启" if on else "关闭",
+                     u.get("name"))
+        return self._json({"ok": True, "enabled": on,
+                           "os_user": _os_user()})
+
+    def _p_api_lock_set(self, path):
+        dd = self._read_json() or {}
+        u = _auth_by_token(str(dd.get("token") or ""))
+        if not u:
+            return self._json({"ok": False, "error": "登录已过期，请重新登录"}, 401)
+        seq = _pattern_norm(dd.get("pattern"))
+        if len(seq) < 4:
+            return self._json({"ok": False, "error": "至少连 4 个点"}, 400)
+        salt, h = _hash_pwd("-".join(str(x) for x in seq))
+        d = _pattern_load()
+        d.update({"salt": salt, "hash": h, "enabled": True,
+                  "updated": time.time(),
+                  "idle_lock_min": int(dd.get("idle_lock_min") or d.get("idle_lock_min") or 5)})
+        _pattern_save(d)
+        with _LOCK_LOCK:
+            _LOCK["locked"] = False
+            _LOCK["init"] = True
+        logging.info("[锁] %s 设置了图案锁", u.get("name"))
+        return self._json({"ok": True})
+
+    def _p_api_lock_verify(self, path):
+        dd = self._read_json() or {}
+        d = _pattern_load()
+        if not d.get("hash"):
+            return self._json({"ok": False, "error": "还没有设置图案"}, 400)
+        seq = _pattern_norm(dd.get("pattern"))
+        if not _verify_pwd("-".join(str(x) for x in seq), d.get("salt"), d.get("hash")):
+            return self._json({"ok": False, "error": "图案不对"}, 401)
+        with _LOCK_LOCK:
+            _LOCK["locked"] = False
+        return self._json({"ok": True})
+
+    def _p_api_lock_toggle(self, path):
+        dd = self._read_json() or {}
+        u = _auth_by_token(str(dd.get("token") or ""))
+        if not u:
+            return self._json({"ok": False, "error": "登录已过期"}, 401)
+        d = _pattern_load()
+        en = bool(dd.get("enabled"))
+        if en and not d.get("hash"):
+            return self._json({"ok": False, "error": "先设置一个图案"}, 400)
+        d["enabled"] = en
+        _pattern_save(d)
+        with _LOCK_LOCK:
+            _LOCK["locked"] = en
+            _LOCK["init"] = True
+        return self._json({"ok": True, "enabled": en})
+
+    def _p_api_lock_lock(self, path):
+        dd = self._read_json() or {}
+        u = _auth_by_token(str(dd.get("token") or ""))
+        if not u:
+            return self._json({"ok": False, "error": "登录已过期"}, 401)
+        d = _pattern_load()
+        if not d.get("hash"):
+            return self._json({"ok": False, "error": "还没有设置图案"}, 400)
+        with _LOCK_LOCK:
+            _LOCK["locked"] = True
+        return self._json({"ok": True})
+
+    def _p_api_lock_remove(self, path):
+        dd = self._read_json() or {}
+        u = _auth_by_token(str(dd.get("token") or ""))
+        if not u:
+            return self._json({"ok": False, "error": "登录已过期"}, 401)
+        try:
+            if os.path.exists(PATTERN_FILE):
+                os.remove(PATTERN_FILE)
+        except Exception as e:
+            return self._json({"ok": False, "error": str(e)}, 500)
+        with _LOCK_LOCK:
+            _LOCK["locked"] = False
+            _LOCK["init"] = True
+        return self._json({"ok": True})
+
+    def _p_api_face_enroll(self, path):
+        if face_auth is None:
+            return self._json({"ok": False, "error": "人脸模块未加载"}, 503)
+        d = self._read_json() or {}
+        u = _auth_by_token(self._req_token(d))
+        if not u:
+            return self._json({"ok": False, "error": "登录已过期，请重新登录"}, 401)
+        imgs = d.get("images") or []
+        if not isinstance(imgs, list) or not imgs:
+            return self._json({"ok": False, "error": "没有收到画面"}, 400)
+        if len(imgs) >= 2 and len({str(x)[:8192] for x in imgs}) < 2:
+            return self._json({"ok": False,
+                               "error": "这几帧完全一样，像是同一张静态图；请对着镜头重新录入"}, 400)
+        feats, errs = [], []
+        for one in imgs[:6]:
+            f, info = face_auth.embed(one)
+            if f is None:
+                errs.append(str(info))
+            else:
+                feats.append(f)
+        if len(feats) < 2:
+            return self._json({"ok": False,
+                               "error": "有效画面不足，请正对镜头、光线亮一点再试一次",
+                               "detail": errs[:3]}, 400)
+        feat = face_auth.average(feats)
+        _face_save(u["uid"], feat)
+        logging.info("[人脸] %s 录入完成（%d 帧）", u.get("name"), len(feats))
+        return self._json({"ok": True, "frames": len(feats)})
+
+    def _p_api_face_cam_start(self, path):
+        if face_auth is None or face_cam is None:
+            return self._json({"ok": False, "error": "人脸模块未加载"}, 503)
+        d = self._read_json() or {}
+        mode = str(d.get("mode") or "login")
+        if mode not in ("login", "enroll"):
+            return self._json({"ok": False, "error": "mode 只能是 login / enroll"}, 400)
+        uid = ""
+        if mode == "enroll":
+            u = _auth_by_token(self._req_token(d))
+            if not u:
+                return self._json({"ok": False, "error": "登录已过期，请重新登录"}, 401)
+            uid = u["uid"]
+        if not _face_allowed():
+            return self._json({"ok": False,
+                               "error": "这台电脑没有启用面部登录（换机后自动失效）"}, 503)
+        if not face_auth.status().get("ready"):
+            return self._json({"ok": False,
+                               "error": face_auth.status().get("error") or "人脸模型不可用"}, 503)
+        if not face_cam.cam.open():
+            return self._json({"ok": False, "error": face_cam.cam.err or "打不开摄像头"}, 503)
+        with _FACE_SESS_LOCK:
+            _FACE_SESS.update({"mode": mode, "state": "scanning", "msg": "请正对镜头",
+                               "shots": [], "tries": 0, "result": None, "live": {},
+                               "uid": uid, "started": time.time()})
+        return self._json({"ok": True, "mode": mode})
+
+    def _p_api_face_cam_stop(self, path):
+        if face_cam is not None:
+            face_cam.cam.close()
+        with _FACE_SESS_LOCK:
+            _FACE_SESS.update({"state": "idle", "msg": "", "shots": [], "result": None,
+                               "live": {}})
+        return self._json({"ok": True})
+
+    def _p_api_face_login(self, path):
+        # 只靠一张图登入无法证明"本人站在镜头前"，举着照片就能过。
+        # 默认关闭，需要的话在 config.json 里显式打开 face_photo_login。
+        if not CFG.get("face_photo_login"):
+            return self._json({
+                "ok": False,
+                "error": "照片登录已默认关闭（照片无法证明是本人）；请用摄像头刷脸登录"}, 403)
+        if face_auth is None:
+            return self._json({"ok": False, "error": "人脸模块未加载"}, 503)
+        d = self._read_json() or {}
+        f, info = face_auth.embed(d.get("image"))
+        if f is None:
+            return self._json({"ok": False, "error": str(info)}, 400)
+        known = _face_all()
+        if not known:
+            return self._json({"ok": False, "error": "本机还没有录入过人脸"}, 400)
+        best_uid, best_score = None, 0.0
+        for uid, feat in known:
+            sc = face_auth.similarity(f, feat)
+            if sc > best_score:
+                best_uid, best_score = uid, sc
+        if not best_uid or best_score < face_auth.MATCH_THRESHOLD:
+            return self._json({"ok": False, "error": "没认出来，换个角度或调整光线",
+                               "score": round(best_score, 3)}, 401)
+        db = _auth_users()
+        user = (db.get("users") or {}).get(best_uid)
+        if not user:
+            return self._json({"ok": False, "error": "这个账号已不存在"}, 404)
+        user["last_login"] = time.time()
+        db["users"][best_uid] = user
+        _auth_save(AUTH_FILE, db)
+        _trust_autofill(user)
+        _lock_clear()
+        tok, exp = _auth_issue_token(user, 30)
+        logging.info("[人脸] %s 刷脸登录成功（相似度 %.3f）", user.get("name"), best_score)
+        return self._json({"ok": True, "token": tok, "expires": exp,
+                           "user": _auth_public(user),
+                           "score": round(best_score, 3)})
+
+    def _p_api_face_remove(self, path):
+        d = self._read_json() or {}
+        u = _auth_by_token(self._req_token(d))
+        if not u:
+            return self._json({"ok": False, "error": "登录已过期"}, 401)
+        try:
+            if os.path.exists(_face_path(u["uid"])):
+                os.remove(_face_path(u["uid"]))
+        except Exception as e:
+            return self._json({"ok": False, "error": str(e)}, 500)
+        return self._json({"ok": True})
+
+    def _p_api_touch(self, path):
+        # 前端发消息 / 收到回答时打一下，告诉后端"我在用，别卸"
+        server_manager.touch()
+        return self._json({"ok": True})
+
+    def _p_api_winmode(self, path):
+        # 无边框窗口开关：写进 client_config.json，下次启动才生效
+        # （前端 settings 存在 localStorage，Python 读不到，只能单独落盘）
+        d = self._read_json() or {}
+        CFG["frameless"] = d.get("frameless", True) is not False
+        try:
+            with open(CONFIG_FILE, "w", encoding="utf-8") as f:
+                json.dump(CFG, f, ensure_ascii=False, indent=2)
+        except Exception as e:
+            logging.error(f"保存窗口模式失败: {e}")
+        return self._json({"ok": True, "frameless": CFG["frameless"]})
+
+    def _p_api_model_unload(self, path):
+        # 手动"释放显存"：立即停模型（外部拉起的也停）
+        server_manager.unload_model("manual")
+        return self._json({"ok": True, "running": server_manager.is_port_open()})
+
+    def _p_api_model_load(self, path):
+        threading.Thread(target=server_manager.start_server, daemon=True).start()
+        return self._json({"ok": True})
+
+    def _p_api_models_switch(self, path):
+        d = self._read_json()
+        name = str(d.get("id") or "")
+        newcfg = {}
+        if name.startswith("cloud:"):
+            # 切到云端模型：不碰本地 llama-server，只改"用谁聊天"的选择
+            if cloud_api is None:
+                return self._json({"ok": False, "error": "云端模块未加载"}, 503)
+            parts = name.split(":", 2)
+            if len(parts) < 3:
+                return self._json({"ok": False, "error": "非法 id"}, 400)
+            p = cloud_api.get_provider(parts[1])
+            if p is None:
+                return self._json({"ok": False, "error": "云端服务不存在"}, 404)
+            cloud_api.activate(p["id"], parts[2], True)
+            logging.info("切换模型 -> 云端 %s / %s", p.get("name"), parts[2])
+            return self._json({"ok": True, "active": name, "model": parts[2],
+                               "cloud": True})
+        if name.startswith("auto:"):
+            # 自动发现的模型：路径必须能在扫描结果里对上，
+            # 这样既支持任意子目录，又不会被 ../../ 之类的路径穿越利用
+            hit = find_model_in_scan(name[5:], CFG.get("server_exe"))
+            if not hit:
+                return self._json({"ok": False, "error": "模型文件不存在（可能刚被移走）"}, 404)
+            mf = hit["path"]
+            newcfg = {"model_file": mf}
+        else:
+            if not re.match(r'^profile_[\w.\-]+\.json$', name):
+                return self._json({"ok": False, "error": "非法 id"}, 400)
+            pf = os.path.join(DATA_DIR, name)
+            if not os.path.exists(pf):
+                return self._json({"ok": False, "error": "profile 不存在"}, 404)
+            try:
+                with open(pf, encoding="utf-8") as f:
+                    newcfg = json.load(f)
+            except Exception as e:
+                return self._json({"ok": False, "error": f"读取失败: {e}"}, 500)
+            mf = newcfg.get("model_file") or ""
+            if not (os.path.isfile(mf) and mf.lower().endswith(".gguf")):
+                return self._json({"ok": False, "error": "模型文件不存在: " + os.path.basename(mf)}, 400)
+
+        # 选回本地模型就把云端关掉：两边同时挂着只会让状态栏说谎
+        try:
+            _cloud_deactivate()
+        except Exception:
+            pass
+
+        # 以当前完整配置为底，profile 只覆盖它自己有的键。
+        # 原来直接 CFG.clear()+update(newcfg) 会把 profile 里没有的
+        # permission_tier / workspace / agent_mode / screen_mode / media_mode 全删掉，
+        # 写盘后 client_config.json 永久丢键，重启也恢复不了。
+        merged = load_config()
+        protected = {"server_exe"}
+        for k, v in newcfg.items():
+            if k in merged and k not in protected:
+                merged[k] = v
+        # load_config() 会重跑视觉模型自动填充，可能覆盖 profile 里的 vision_model，
+        # 所以 profile 里的视觉相关键要再覆盖一次
+        for k in ("vision_model", "mmproj", "vision_gpu_layers", "vision_port"):
+            if k in newcfg:
+                merged[k] = newcfg[k]
+
+        # 换模型时旧 mmproj 大概率对不上新的文本模型：GPT-OSS-20B 配
+        # Qwen2.5-VL 的投影文件（n_embd 2880 vs 2048）会让服务 0.04 秒
+        # 就退出，看门狗连崩三次后放弃 —— 表现就是状态栏永远"模型加载中"。
+        # 这里提前摘掉，别等它崩。
+        _mp_note = ""
+        if merged.get("mmproj_on_main") and not _mmproj_matches(mf, merged.get("mmproj")):
+            merged["mmproj_on_main"] = False
+            _mp_note = ("新模型和原来的 mmproj 投影文件不配套，"
+                        "已自动改为「识图走独立视觉服务」")
+            logging.warning(_mp_note)
+
+        save_json_atomic(CONFIG_FILE, merged)
+        with CFG_LOCK:
+            CFG.clear()
+            CFG.update(merged)
+        logging.info("切换模型 -> " + os.path.basename(mf))
+        server_manager.kill_port_owner()
+        for _ in range(20):
+            time.sleep(0.5)
+            if not server_manager.is_port_open():
+                break
+        server_manager.restart_server()
+        return self._json({"ok": True, "active": name, "model": os.path.basename(mf),
+                           "note": _mp_note})
+
+    def _p_api_reasoning(self, path):
+        d = self._read_json()
+        if not isinstance(d, dict):
+            return self._json({"ok": False, "error": "bad body"}, 400)
+        try:
+            budget = int(d.get("budget", -1))
+        except Exception:
+            return self._json({"ok": False, "error": "budget 需要整数"}, 400)
+        if budget < -1:
+            budget = -1
+        # gpt-oss 一类的模型由 --reasoning-effort 控制思考强度（--reasoning-budget 对它无效）。
+        # 连续滑杆产生的任意预算按区间映射：关/低 -> low，中 -> medium，高/Max -> high。
+        effort_changed = False
+        _mp = (CFG.get("model_file") or "").lower()
+        if budget < 0:
+            _ne = "high"
+        elif budget < 768:
+            _ne = "low"
+        elif budget < 4096:
+            _ne = "medium"
+        else:
+            _ne = "high"
+        with CFG_LOCK:
+            if _ne and "gpt-oss" in _mp and CFG.get("reasoning_effort") != _ne:
+                CFG["reasoning_effort"] = _ne
+                effort_changed = True
                 try:
-                    if u:
-                        db = _auth_users()
-                        t = db.get("trust")
-                        if isinstance(t, dict) and t.get("uid") == u.get("uid"):
-                            db.pop("trust", None)
-                            _auth_save(AUTH_FILE, db)
-                            logging.info("[登录] %s 退出，已撤销本机免登录", u.get("name"))
+                    save_json_atomic(CONFIG_FILE, CFG)
                 except Exception:
                     pass
-                return self._json({"ok": True})
-            if path == '/api/auth/trust':
-                # 开/关"本机免登录"。开启时把当前登录账号登记为这台电脑的主人。
-                d = self._read_json() or {}
-                u = _auth_by_token(str(d.get("token") or ""))
-                if not u:
-                    return self._json({"ok": False, "error": "登录已过期，请重新登录"}, 401)
-                on = bool(d.get("enabled", True))
-                if on:
-                    _trust_setup(u, True)
-                else:
-                    db = _auth_users()
-                    t = db.get("trust")
-                    if isinstance(t, dict):
-                        t["enabled"] = False
-                        db["trust"] = t
-                        _auth_save(AUTH_FILE, db)
-                logging.info("[登录] 本机免登录 %s（%s）", "开启" if on else "关闭",
-                             u.get("name"))
-                return self._json({"ok": True, "enabled": on,
-                                   "os_user": _os_user()})
-            if path == '/api/lock/set':
-                dd = self._read_json() or {}
-                u = _auth_by_token(str(dd.get("token") or ""))
-                if not u:
-                    return self._json({"ok": False, "error": "登录已过期，请重新登录"}, 401)
-                seq = _pattern_norm(dd.get("pattern"))
-                if len(seq) < 4:
-                    return self._json({"ok": False, "error": "至少连 4 个点"}, 400)
-                salt, h = _hash_pwd("-".join(str(x) for x in seq))
-                d = _pattern_load()
-                d.update({"salt": salt, "hash": h, "enabled": True,
-                          "updated": time.time(),
-                          "idle_lock_min": int(dd.get("idle_lock_min") or d.get("idle_lock_min") or 5)})
-                _pattern_save(d)
-                with _LOCK_LOCK:
-                    _LOCK["locked"] = False
-                    _LOCK["init"] = True
-                logging.info("[锁] %s 设置了图案锁", u.get("name"))
-                return self._json({"ok": True})
-            if path == '/api/lock/verify':
-                dd = self._read_json() or {}
-                d = _pattern_load()
-                if not d.get("hash"):
-                    return self._json({"ok": False, "error": "还没有设置图案"}, 400)
-                seq = _pattern_norm(dd.get("pattern"))
-                if not _verify_pwd("-".join(str(x) for x in seq), d.get("salt"), d.get("hash")):
-                    return self._json({"ok": False, "error": "图案不对"}, 401)
-                with _LOCK_LOCK:
-                    _LOCK["locked"] = False
-                return self._json({"ok": True})
-            if path == '/api/lock/toggle':
-                dd = self._read_json() or {}
-                u = _auth_by_token(str(dd.get("token") or ""))
-                if not u:
-                    return self._json({"ok": False, "error": "登录已过期"}, 401)
-                d = _pattern_load()
-                en = bool(dd.get("enabled"))
-                if en and not d.get("hash"):
-                    return self._json({"ok": False, "error": "先设置一个图案"}, 400)
-                d["enabled"] = en
-                _pattern_save(d)
-                with _LOCK_LOCK:
-                    _LOCK["locked"] = en
-                    _LOCK["init"] = True
-                return self._json({"ok": True, "enabled": en})
-            if path == '/api/lock/lock':
-                dd = self._read_json() or {}
-                u = _auth_by_token(str(dd.get("token") or ""))
-                if not u:
-                    return self._json({"ok": False, "error": "登录已过期"}, 401)
-                d = _pattern_load()
-                if not d.get("hash"):
-                    return self._json({"ok": False, "error": "还没有设置图案"}, 400)
-                with _LOCK_LOCK:
-                    _LOCK["locked"] = True
-                return self._json({"ok": True})
-            if path == '/api/lock/remove':
-                dd = self._read_json() or {}
-                u = _auth_by_token(str(dd.get("token") or ""))
-                if not u:
-                    return self._json({"ok": False, "error": "登录已过期"}, 401)
-                try:
-                    if os.path.exists(PATTERN_FILE):
-                        os.remove(PATTERN_FILE)
-                except Exception as e:
-                    return self._json({"ok": False, "error": str(e)}, 500)
-                with _LOCK_LOCK:
-                    _LOCK["locked"] = False
-                    _LOCK["init"] = True
-                return self._json({"ok": True})
-            if path == '/api/face/enroll':
-                if face_auth is None:
-                    return self._json({"ok": False, "error": "人脸模块未加载"}, 503)
-                d = self._read_json() or {}
-                u = _auth_by_token(self._req_token(d))
-                if not u:
-                    return self._json({"ok": False, "error": "登录已过期，请重新登录"}, 401)
-                imgs = d.get("images") or []
-                if not isinstance(imgs, list) or not imgs:
-                    return self._json({"ok": False, "error": "没有收到画面"}, 400)
-                if len(imgs) >= 2 and len({str(x)[:8192] for x in imgs}) < 2:
-                    return self._json({"ok": False,
-                                       "error": "这几帧完全一样，像是同一张静态图；请对着镜头重新录入"}, 400)
-                feats, errs = [], []
-                for one in imgs[:6]:
-                    f, info = face_auth.embed(one)
-                    if f is None:
-                        errs.append(str(info))
-                    else:
-                        feats.append(f)
-                if len(feats) < 2:
-                    return self._json({"ok": False,
-                                       "error": "有效画面不足，请正对镜头、光线亮一点再试一次",
-                                       "detail": errs[:3]}, 400)
-                feat = face_auth.average(feats)
-                _face_save(u["uid"], feat)
-                logging.info("[人脸] %s 录入完成（%d 帧）", u.get("name"), len(feats))
-                return self._json({"ok": True, "frames": len(feats)})
-            if path == '/api/face/cam/start':
-                if face_auth is None or face_cam is None:
-                    return self._json({"ok": False, "error": "人脸模块未加载"}, 503)
-                d = self._read_json() or {}
-                mode = str(d.get("mode") or "login")
-                if mode not in ("login", "enroll"):
-                    return self._json({"ok": False, "error": "mode 只能是 login / enroll"}, 400)
-                uid = ""
-                if mode == "enroll":
-                    u = _auth_by_token(self._req_token(d))
-                    if not u:
-                        return self._json({"ok": False, "error": "登录已过期，请重新登录"}, 401)
-                    uid = u["uid"]
-                if not _face_allowed():
-                    return self._json({"ok": False,
-                                       "error": "这台电脑没有启用面部登录（换机后自动失效）"}, 503)
-                if not face_auth.status().get("ready"):
-                    return self._json({"ok": False,
-                                       "error": face_auth.status().get("error") or "人脸模型不可用"}, 503)
-                if not face_cam.cam.open():
-                    return self._json({"ok": False, "error": face_cam.cam.err or "打不开摄像头"}, 503)
-                with _FACE_SESS_LOCK:
-                    _FACE_SESS.update({"mode": mode, "state": "scanning", "msg": "请正对镜头",
-                                       "shots": [], "tries": 0, "result": None, "live": {},
-                                       "uid": uid, "started": time.time()})
-                return self._json({"ok": True, "mode": mode})
-            if path == '/api/face/cam/stop':
-                if face_cam is not None:
-                    face_cam.cam.close()
-                with _FACE_SESS_LOCK:
-                    _FACE_SESS.update({"state": "idle", "msg": "", "shots": [], "result": None,
-                                       "live": {}})
-                return self._json({"ok": True})
-            if path == '/api/face/login':
-                # 只靠一张图登入无法证明"本人站在镜头前"，举着照片就能过。
-                # 默认关闭，需要的话在 config.json 里显式打开 face_photo_login。
-                if not CFG.get("face_photo_login"):
-                    return self._json({
-                        "ok": False,
-                        "error": "照片登录已默认关闭（照片无法证明是本人）；请用摄像头刷脸登录"}, 403)
-                if face_auth is None:
-                    return self._json({"ok": False, "error": "人脸模块未加载"}, 503)
-                d = self._read_json() or {}
-                f, info = face_auth.embed(d.get("image"))
-                if f is None:
-                    return self._json({"ok": False, "error": str(info)}, 400)
-                known = _face_all()
-                if not known:
-                    return self._json({"ok": False, "error": "本机还没有录入过人脸"}, 400)
-                best_uid, best_score = None, 0.0
-                for uid, feat in known:
-                    sc = face_auth.similarity(f, feat)
-                    if sc > best_score:
-                        best_uid, best_score = uid, sc
-                if not best_uid or best_score < face_auth.MATCH_THRESHOLD:
-                    return self._json({"ok": False, "error": "没认出来，换个角度或调整光线",
-                                       "score": round(best_score, 3)}, 401)
-                db = _auth_users()
-                user = (db.get("users") or {}).get(best_uid)
-                if not user:
-                    return self._json({"ok": False, "error": "这个账号已不存在"}, 404)
-                user["last_login"] = time.time()
-                db["users"][best_uid] = user
-                _auth_save(AUTH_FILE, db)
-                _trust_autofill(user)
-                _lock_clear()
-                tok, exp = _auth_issue_token(user, 30)
-                logging.info("[人脸] %s 刷脸登录成功（相似度 %.3f）", user.get("name"), best_score)
-                return self._json({"ok": True, "token": tok, "expires": exp,
-                                   "user": _auth_public(user),
-                                   "score": round(best_score, 3)})
-            if path == '/api/face/remove':
-                d = self._read_json() or {}
-                u = _auth_by_token(self._req_token(d))
-                if not u:
-                    return self._json({"ok": False, "error": "登录已过期"}, 401)
-                try:
-                    if os.path.exists(_face_path(u["uid"])):
-                        os.remove(_face_path(u["uid"]))
-                except Exception as e:
-                    return self._json({"ok": False, "error": str(e)}, 500)
-                return self._json({"ok": True})
-            if path == '/api/touch':
-                # 前端发消息 / 收到回答时打一下，告诉后端"我在用，别卸"
-                server_manager.touch()
-                return self._json({"ok": True})
-            if path == '/api/winmode':
-                # 无边框窗口开关：写进 client_config.json，下次启动才生效
-                # （前端 settings 存在 localStorage，Python 读不到，只能单独落盘）
-                d = self._read_json() or {}
-                CFG["frameless"] = d.get("frameless", True) is not False
-                try:
-                    with open(CONFIG_FILE, "w", encoding="utf-8") as f:
-                        json.dump(CFG, f, ensure_ascii=False, indent=2)
-                except Exception as e:
-                    logging.error(f"保存窗口模式失败: {e}")
-                return self._json({"ok": True, "frameless": CFG["frameless"]})
-            if path == '/api/model/unload':
-                # 手动"释放显存"：立即停模型（外部拉起的也停）
-                server_manager.unload_model("manual")
-                return self._json({"ok": True, "running": server_manager.is_port_open()})
-            if path == '/api/model/load':
-                threading.Thread(target=server_manager.start_server, daemon=True).start()
-                return self._json({"ok": True})
-            if path == '/api/models/switch':
-                d = self._read_json()
-                name = str(d.get("id") or "")
-                newcfg = {}
-                if name.startswith("cloud:"):
-                    # 切到云端模型：不碰本地 llama-server，只改"用谁聊天"的选择
-                    if cloud_api is None:
-                        return self._json({"ok": False, "error": "云端模块未加载"}, 503)
-                    parts = name.split(":", 2)
-                    if len(parts) < 3:
-                        return self._json({"ok": False, "error": "非法 id"}, 400)
-                    p = cloud_api.get_provider(parts[1])
-                    if p is None:
-                        return self._json({"ok": False, "error": "云端服务不存在"}, 404)
-                    cloud_api.activate(p["id"], parts[2], True)
-                    logging.info("切换模型 -> 云端 %s / %s", p.get("name"), parts[2])
-                    return self._json({"ok": True, "active": name, "model": parts[2],
-                                       "cloud": True})
-                if name.startswith("auto:"):
-                    # 自动发现的模型：路径必须能在扫描结果里对上，
-                    # 这样既支持任意子目录，又不会被 ../../ 之类的路径穿越利用
-                    hit = find_model_in_scan(name[5:], CFG.get("server_exe"))
-                    if not hit:
-                        return self._json({"ok": False, "error": "模型文件不存在（可能刚被移走）"}, 404)
-                    mf = hit["path"]
-                    newcfg = {"model_file": mf}
-                else:
-                    if not re.match(r'^profile_[\w.\-]+\.json$', name):
-                        return self._json({"ok": False, "error": "非法 id"}, 400)
-                    pf = os.path.join(DATA_DIR, name)
-                    if not os.path.exists(pf):
-                        return self._json({"ok": False, "error": "profile 不存在"}, 404)
-                    try:
-                        with open(pf, encoding="utf-8") as f:
-                            newcfg = json.load(f)
-                    except Exception as e:
-                        return self._json({"ok": False, "error": f"读取失败: {e}"}, 500)
-                    mf = newcfg.get("model_file") or ""
-                    if not (os.path.isfile(mf) and mf.lower().endswith(".gguf")):
-                        return self._json({"ok": False, "error": "模型文件不存在: " + os.path.basename(mf)}, 400)
-
-                # 选回本地模型就把云端关掉：两边同时挂着只会让状态栏说谎
-                try:
-                    _cloud_deactivate()
-                except Exception:
-                    pass
-
-                # 以当前完整配置为底，profile 只覆盖它自己有的键。
-                # 原来直接 CFG.clear()+update(newcfg) 会把 profile 里没有的
-                # permission_tier / workspace / agent_mode / screen_mode / media_mode 全删掉，
-                # 写盘后 client_config.json 永久丢键，重启也恢复不了。
-                merged = load_config()
-                protected = {"server_exe"}
-                for k, v in newcfg.items():
-                    if k in merged and k not in protected:
-                        merged[k] = v
-                # load_config() 会重跑视觉模型自动填充，可能覆盖 profile 里的 vision_model，
-                # 所以 profile 里的视觉相关键要再覆盖一次
-                for k in ("vision_model", "mmproj", "vision_gpu_layers", "vision_port"):
-                    if k in newcfg:
-                        merged[k] = newcfg[k]
-
-                # 换模型时旧 mmproj 大概率对不上新的文本模型：GPT-OSS-20B 配
-                # Qwen2.5-VL 的投影文件（n_embd 2880 vs 2048）会让服务 0.04 秒
-                # 就退出，看门狗连崩三次后放弃 —— 表现就是状态栏永远"模型加载中"。
-                # 这里提前摘掉，别等它崩。
-                _mp_note = ""
-                if merged.get("mmproj_on_main") and not _mmproj_matches(mf, merged.get("mmproj")):
-                    merged["mmproj_on_main"] = False
-                    _mp_note = ("新模型和原来的 mmproj 投影文件不配套，"
-                                "已自动改为「识图走独立视觉服务」")
-                    logging.warning(_mp_note)
-
-                save_json_atomic(CONFIG_FILE, merged)
-                with CFG_LOCK:
-                    CFG.clear()
-                    CFG.update(merged)
-                logging.info("切换模型 -> " + os.path.basename(mf))
+            old = CFG.get("reasoning_budget")
+            CFG["reasoning_budget"] = budget
+        try:
+            save_json_atomic(CONFIG_FILE, CFG)
+        except Exception as e:
+            logging.error("保存推理预算失败: " + str(e))
+        restarted = False
+        # 实测（2026-10-27）：Qwen3 / HauhauCS 一类模板完全忽略 thinking_budget
+        # 与 reasoning_budget——逐请求控制已由 chat_template_kwargs.enable_thinking
+        # + max_tokens 硬上限承担，命令行 --reasoning-budget 对它们形同虚设。
+        # 因此：只有 gpt-oss（--reasoning-effort 命令行真实生效）才允许重启；
+        # 其余模型一律只存配置——绝不杀正在加载/推理的服务。
+        if effort_changed:
+            if server_manager.is_port_open():
+                # 关键：外部实例不会被 stop_server 停掉，必须按端口杀掉，新参数才写进命令行
                 server_manager.kill_port_owner()
                 for _ in range(20):
                     time.sleep(0.5)
                     if not server_manager.is_port_open():
                         break
-                server_manager.restart_server()
-                return self._json({"ok": True, "active": name, "model": os.path.basename(mf),
-                                   "note": _mp_note})
-            if path == '/api/reasoning':
-                d = self._read_json()
-                if not isinstance(d, dict):
-                    return self._json({"ok": False, "error": "bad body"}, 400)
+            restarted = server_manager.restart_server()
+        logging.info(f"推理预算: {old} -> {budget} (restart={restarted})")
+        return self._json({"ok": True, "budget": budget, "restarted": restarted})
+
+    def _p_api_agent_tool(self, path):
+        # 统一工具入口：按 name 分发到命令执行或文件操作。
+        # 同样不信任前端 —— 写操作必须带 approved=true 且策略层再过一次。
+        if agent_tools is None or file_tools is None:
+            return self._json({"ok": False, "error": "工具模块未加载"}, 503)
+        d = self._read_json()
+        if not isinstance(d, dict):
+            return self._json({"ok": False, "error": "bad body"}, 400)
+        name = str(d.get("name") or "")
+        args = d.get("arguments")
+        if not isinstance(args, dict):
+            try:
+                args = json.loads(args or "{}")
+            except Exception:
+                args = {}
+        if not isinstance(args, dict):
+            args = {}
+        approved = bool(d.get("approved"))
+        tier = agent_tools.normalize_tier(CFG.get("permission_tier", 0))
+        wd = agent_tools.ensure_workdir(CFG.get("workspace") or agent_tools.DEFAULT_WORKDIR)
+        try:
+            if name == "run_command":
                 try:
-                    budget = int(d.get("budget", -1))
-                except Exception:
-                    return self._json({"ok": False, "error": "budget 需要整数"}, 400)
-                if budget < -1:
-                    budget = -1
-                # gpt-oss 一类的模型由 --reasoning-effort 控制思考强度（--reasoning-budget 对它无效）。
-                # 连续滑杆产生的任意预算按区间映射：关/低 -> low，中 -> medium，高/Max -> high。
-                effort_changed = False
-                _mp = (CFG.get("model_file") or "").lower()
-                if budget < 0:
-                    _ne = "high"
-                elif budget < 768:
-                    _ne = "low"
-                elif budget < 4096:
-                    _ne = "medium"
-                else:
-                    _ne = "high"
-                with CFG_LOCK:
-                    if _ne and "gpt-oss" in _mp and CFG.get("reasoning_effort") != _ne:
-                        CFG["reasoning_effort"] = _ne
-                        effort_changed = True
-                        try:
-                            save_json_atomic(CONFIG_FILE, CFG)
-                        except Exception:
-                            pass
-                    old = CFG.get("reasoning_budget")
-                    CFG["reasoning_budget"] = budget
-                try:
-                    save_json_atomic(CONFIG_FILE, CFG)
-                except Exception as e:
-                    logging.error("保存推理预算失败: " + str(e))
-                restarted = False
-                # 实测（2026-10-27）：Qwen3 / HauhauCS 一类模板完全忽略 thinking_budget
-                # 与 reasoning_budget——逐请求控制已由 chat_template_kwargs.enable_thinking
-                # + max_tokens 硬上限承担，命令行 --reasoning-budget 对它们形同虚设。
-                # 因此：只有 gpt-oss（--reasoning-effort 命令行真实生效）才允许重启；
-                # 其余模型一律只存配置——绝不杀正在加载/推理的服务。
-                if effort_changed:
-                    if server_manager.is_port_open():
-                        # 关键：外部实例不会被 stop_server 停掉，必须按端口杀掉，新参数才写进命令行
-                        server_manager.kill_port_owner()
-                        for _ in range(20):
-                            time.sleep(0.5)
-                            if not server_manager.is_port_open():
-                                break
-                    restarted = server_manager.restart_server()
-                logging.info(f"推理预算: {old} -> {budget} (restart={restarted})")
-                return self._json({"ok": True, "budget": budget, "restarted": restarted})
-            if path == '/api/agent/tool':
-                # 统一工具入口：按 name 分发到命令执行或文件操作。
-                # 同样不信任前端 —— 写操作必须带 approved=true 且策略层再过一次。
-                if agent_tools is None or file_tools is None:
-                    return self._json({"ok": False, "error": "工具模块未加载"}, 503)
-                d = self._read_json()
-                if not isinstance(d, dict):
-                    return self._json({"ok": False, "error": "bad body"}, 400)
-                name = str(d.get("name") or "")
-                args = d.get("arguments")
-                if not isinstance(args, dict):
-                    try:
-                        args = json.loads(args or "{}")
-                    except Exception:
-                        args = {}
-                if not isinstance(args, dict):
-                    args = {}
-                approved = bool(d.get("approved"))
-                tier = agent_tools.normalize_tier(CFG.get("permission_tier", 0))
-                wd = agent_tools.ensure_workdir(CFG.get("workspace") or agent_tools.DEFAULT_WORKDIR)
-                try:
-                    if name == "run_command":
-                        try:
-                            tmo = int(args.get("timeout") or agent_tools.DEFAULT_TIMEOUT)
-                        except Exception:
-                            tmo = agent_tools.DEFAULT_TIMEOUT
-                        res = agent_tools.run_command(args.get("command"), tier, wd,
-                                                      timeout=tmo, approved=approved)
-                    elif name == "read_file":
-                        res = file_tools.read_file(args.get("path"), tier, wd,
-                                                   start_line=args.get("start_line", 1),
-                                                   max_lines=args.get("max_lines", 2000))
-                    elif name == "write_file":
-                        res = file_tools.write_file(args.get("path"), args.get("content"),
-                                                    tier, wd, approved=approved,
-                                                    append=bool(args.get("append")))
-                    elif name == "edit_file":
-                        res = file_tools.edit_file(args.get("path"), args.get("old_text"),
-                                                   args.get("new_text"), tier, wd,
-                                                   approved=approved,
-                                                   replace_all=bool(args.get("replace_all")))
-                    elif name == "list_dir":
-                        res = file_tools.list_dir(args.get("path") or wd, tier, wd,
-                                                  pattern=args.get("pattern"))
-                    elif name == "find_files":
-                        res = file_tools.find_files(args.get("path") or wd, tier, wd,
-                                                    pattern=args.get("pattern") or "*",
-                                                    recursive=args.get("recursive", True))
-                    elif name == "make_dir":
-                        res = file_tools.make_dir(args.get("path"), tier, wd, approved=approved)
-                    elif screen_tools is not None and name in screen_tools.TOOL_NAMES:
-                        # 不信任前端：界面开关关掉了，模型硬猜一个工具名过来也必须拒绝，
-                        # 否则"用户以为屏幕功能没开、实际鼠标被点了"这种失控绝不能出现。
-                        if not CFG.get("screen_mode", False):
-                            return self._json({"ok": False, "denied": True,
-                                               "error": "屏幕读取与操作功能未在设置里开启，"
-                                                        "我不会读取或操作你的屏幕。"}, 403)
-                        res = screen_tools.execute(
-                            name, args, tier, approved=approved,
-                            save_dir=MEDIA_DIR,
-                            vision_fn=(_screen_vision if CFG.get("screen_ocr", True) else None))
-                    elif media_tools is not None and name in media_tools.TOOL_NAMES:
-                        # 同样不信任前端：开关没开就必须拒绝，避免"用户以为没开、实际在烧积分出图"
-                        if not CFG.get("media_mode", False):
-                            return self._json({"ok": False, "denied": True,
-                                               "error": "图片/视频功能未在设置里开启，"
-                                                        "我不会调用识图、生图或视频能力。"}, 403)
-                        res = media_tools.execute(name, args, tier,
-                                                 ctx=_media_ctx(), approved=approved)
-                    else:
-                        return self._json({"ok": False, "error": f"未知工具: {name}"}, 400)
-                except Exception as e:
-                    logging.error(f"工具 {name} 执行异常: {e}")
-                    return self._json({"ok": False, "error": f"执行异常: {e}"}, 500)
-                status = 200 if (res.get("ok") or not res.get("denied")) else 403
-                return self._json(res, status)
-            if path == '/api/agent/run':
-                # 只有用户在界面上点过"允许执行"才会带上 approved=true 到达这里
-                if agent_tools is None:
-                    return self._json({"ok": False, "error": "命令执行模块未加载"}, 503)
-                d = self._read_json()
-                if not isinstance(d, dict):
-                    return self._json({"ok": False, "error": "bad body"}, 400)
-                cmd = d.get("command")
-                approved = bool(d.get("approved"))
-                tier = agent_tools.normalize_tier(CFG.get("permission_tier", 0))
-                wd = agent_tools.ensure_workdir(CFG.get("workspace") or agent_tools.DEFAULT_WORKDIR)
-                try:
-                    tmo = int(d.get("timeout") or agent_tools.DEFAULT_TIMEOUT)
+                    tmo = int(args.get("timeout") or agent_tools.DEFAULT_TIMEOUT)
                 except Exception:
                     tmo = agent_tools.DEFAULT_TIMEOUT
-                res = agent_tools.run_command(cmd, tier, wd, timeout=tmo, approved=approved)
-                status = 200 if res.get("ok") or not res.get("denied") else 403
-                return self._json(res, status)
-            if path == '/api/agent/check':
-                # 前端在弹窗之前先问一下策略，提前把"一定不行"的命令挡掉
-                if agent_tools is None:
-                    return self._json({"ok": False, "error": "命令执行模块未加载"}, 503)
-                d = self._read_json()
-                tier = agent_tools.normalize_tier(CFG.get("permission_tier", 0))
-                wd = agent_tools.ensure_workdir(CFG.get("workspace") or agent_tools.DEFAULT_WORKDIR)
-                ok, why = agent_tools.check_command((d or {}).get("command"), tier, wd)
-                return self._json({"ok": bool(ok), "reason": why,
-                                   "tier": tier, "tier_name": agent_tools.TIER_NAMES[tier],
-                                   "workdir": wd})
-            # ---------- 本地画图服务 ----------
-            if path == '/api/image/start':
-                if image_service is None:
-                    return self._json({"ok": False, "error": "画图模块未加载"}, 503)
-                # 同步等待会阻塞很久，这里放线程里跑，前端轮询 /api/image/status
-                if image_service.is_up():
-                    return self._json({"ok": True, "running": True, "message": "已在运行"})
-                threading.Thread(target=image_service.start, daemon=True).start()
-                return self._json({"ok": True, "starting": True,
-                                   "message": "正在启动画图服务（CPU 模式，约需 20-60 秒）…"})
-            if path == '/api/image/stop':
-                if image_service is None:
-                    return self._json({"ok": False, "error": "画图模块未加载"}, 503)
-                return self._json(image_service.stop())
-            if path == '/api/image/txt2img':
-                if image_service is None:
-                    return self._json({"ok": False, "error": "画图模块未加载"}, 503)
-                d = self._read_json()
-                if not isinstance(d, dict):
-                    return self._json({"ok": False, "error": "bad body"}, 400)
-                prompt = (d.get("prompt") or "").strip()
-                if not prompt:
-                    return self._json({"ok": False, "error": "请先描述要画什么"}, 400)
-                sd = CFG.get("sd") or {}
-                res = image_service.txt2img(
-                    prompt=prompt,
-                    negative=d.get("negative") or image_service.DEFAULT_NEGATIVE,
-                    steps=d.get("steps") or sd.get("steps") or 25,
-                    width=d.get("width") or sd.get("width") or 1024,
-                    height=d.get("height") or sd.get("height") or 1024,
-                    cfg=d.get("cfg") or sd.get("cfg") or 6.0,
-                    sampler=d.get("sampler") or sd.get("sampler") or "DPM++ 2M",
-                    seed=d.get("seed", -1),
-                    model=d.get("model") or image_service.DEFAULT_MODEL,
-                )
-                return self._json(res, 200 if res.get("ok") else 500)
-            if path == '/api/perf/bench':
-                return self._json(_perf_bench_start())
-            if path == '/api/config':
-                data = self._read_json()
-                if not isinstance(data, dict):
-                    return self._json({"error": "bad body"}, 400)
-                # 只接受“类型正确”的值。之前只判断键是否存在，于是 {"port":"abc"} 或
-                # {"extra_args":"..."} 这类坏值会被写进 client_config.json，
-                # 导致 is_port_open/build_cmd 抛 TypeError：模型永远起不来、/api/restart 永久失效。
-                bad = []
-                with CFG_LOCK:
-                    for k, v in data.items():
-                        if k not in CFG or k in ('server_exe',):
-                            continue
-                        cur = CFG[k]
-                        if k == 'extra_args':
-                            ok_type = isinstance(v, list) and all(isinstance(x, str) for x in v)
-                        elif isinstance(cur, bool):
-                            ok_type = isinstance(v, bool)
-                        elif isinstance(cur, int):
-                            ok_type = isinstance(v, int) and not isinstance(v, bool)
-                        elif isinstance(cur, float):
-                            ok_type = isinstance(v, (int, float)) and not isinstance(v, bool)
-                        elif isinstance(cur, str):
-                            ok_type = isinstance(v, str)
-                        elif cur is None:
-                            ok_type = isinstance(v, (str, int, float, bool)) or v is None
-                        else:
-                            ok_type = isinstance(v, type(cur))
-                        if ok_type:
-                            CFG[k] = v
-                        else:
-                            bad.append(k)
-                try:
-                    save_json_atomic(CONFIG_FILE, CFG)
-                except Exception as e:
-                    return self._json({"error": f"写入配置失败: {e}"}, 500)
-                return self._json({"ok": True, "rejected": bad})
-            if path == '/api/vision/start':
-                threading.Thread(target=vision_manager.start_server, daemon=True).start()
-                return self._json({"ok": True})
-            if path == '/api/vision/ensure':
-                ok = vision_manager.ensure_running(timeout=180)
-                return self._json({"ok": bool(ok), "port": CFG.get("vision_port", 8082)})
-            if path == '/api/vision/stop':
-                vision_manager.stop_server()
-                return self._json({"ok": True})
-            if path == '/api/media/upload':
-                data = self._read_json()
-                if not isinstance(data, dict):
-                    return self._json({"error": "bad body"}, 400)
-                try:
-                    url = media_service.save_data_url(data.get("dataUrl", ""))
-                except ValueError as e:
-                    return self._json({"error": str(e)}, 400)
-                return self._json({"ok": True, "url": url})
-            if path == '/api/sd/txt2img':
-                return self._json(media_service.sd_txt2img(self._read_json()))
-            if path == '/api/sd/img2img':
-                return self._json(media_service.sd_img2img(self._read_json()))
-            if path == '/api/sd/info':
-                return self._json(media_service.sd_info())
-            if path == '/api/comfy/t2v':
-                return self._json(media_service.comfy_queue("t2v", self._read_json()))
-            if path == '/api/comfy/i2v':
-                return self._json(media_service.comfy_queue("i2v", self._read_json()))
-            if path.startswith('/api/comfy/poll/'):
-                pid = path.rsplit('/', 1)[-1]
-                return self._json(media_service.comfy_poll(pid))
-            if path.startswith('/api/comfy/workflow/'):
-                kind = path.rsplit('/', 1)[-1]
-                data = self._read_json()
-                # 必须校验 kind：save_workflow 对任何非 't2v' 的值都写 i2v 文件。
-                # 之前缺这一步，一个空 body 的 POST /api/comfy/workflow/i2v 就会把
-                # 用户手调的工作流覆盖成 None（文件内容变成 "null"，且无法修复）。
-                if kind not in ('t2v', 'i2v'):
-                    return self._json({"error": "bad kind"}, 400)
-                if data.get("reset"):
-                    media_service.save_workflow(kind, json.loads(json.dumps(DEFAULT_T2V_WORKFLOW if kind == 't2v' else DEFAULT_I2V_WORKFLOW)))
-                    return self._json({"ok": True, "workflow": media_service.load_workflow(kind)})
-                wf = data.get("workflow")
-                if not isinstance(wf, dict) or not wf:
-                    return self._json({"error": "workflow 必须是非空 JSON 对象"}, 400)
-                media_service.save_workflow(kind, wf)
-                return self._json({"ok": True})
-            # ---------- 自我训练 ----------
-            if path == '/api/media/upload_raw':
-                try:
-                    n = int(self.headers.get('Content-Length') or 0)
-                    raw_name = urllib.parse.unquote(self.headers.get('X-Filename') or 'upload.bin')
-                    if n <= 0:
-                        return self._json({'ok': False, 'error': '空文件'})
-                    if n > 512 * 1024 * 1024:
-                        return self._json({'ok': False, 'error': '文件过大'})
-                    ext = os.path.splitext(raw_name)[1].lower()[:10] or '.bin'
-                    os.makedirs(MEDIA_DIR, exist_ok=True)
-                    name = 'up_' + str(int(time.time() * 1000)) + '_' + str(abs(hash(raw_name)) % 10000) + ext
-                    dst = os.path.join(MEDIA_DIR, name)
-                    remain = n
-                    with open(dst, 'wb') as f:
-                        while remain > 0:
-                            chunk = self.rfile.read(min(1 << 20, remain))
-                            if not chunk:
-                                break
-                            f.write(chunk)
-                            remain -= len(chunk)
-                    return self._json({'ok': True, 'url': '/media/' + name, 'name': raw_name})
-                except Exception as e:
-                    return self._json({'ok': False, 'error': str(e)})
-            if path == '/api/kb/add':
-                d = self._read_json()
-                if kb_service is None:
-                    return self._json({"ok": False, "error": "KB 未就绪"})
-                return self._json(kb_service.add(d.get("name") or "未命名", d.get("text") or ""))
-            if path == '/api/kb/search':
-                d = self._read_json()
-                if kb_service is None:
-                    return self._json({"ok": True, "hits": [], "text": ""})
-                try:
-                    k = int(d.get("k") or 3)
-                except Exception:
-                    k = 3
-                try:
-                    mc = int(d.get("max_chars") or 3000)
-                except Exception:
-                    mc = 3000
-                return self._json(kb_service.search(d.get("q") or "", k, mc, d.get("doc_id")))
-            if path == '/api/kb/list':
-                return self._json({"ok": True, "docs": (kb_service.list() if kb_service else [])})
-            if path == '/api/logs':
-                _qs = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
-                _src2 = (_qs.get('src') or ['server'])[0]
-                try:
-                    _t2 = int((_qs.get('tail') or ['400'])[0])
-                except Exception:
-                    _t2 = 400
-                return self._json(_logs_tail(_src2, _t2))
-            if path == '/api/kb/delete':
-                d = self._read_json()
-                return self._json(kb_service.delete(d.get("id") or "") if kb_service else {"ok": True})
-            if path == '/api/file/preview':
-                d = self._read_json()
-                fp = d.get("path") or ""
-                try:
-                    if not fp:
-                        return self._json({"ok": False, "error": "缺少 path"}, 400)
-                    if not _preview_allowed(fp):
-                        return self._json({"ok": False, "error": "不在允许预览的目录内"}, 403)
-                    if not os.path.exists(fp):
-                        return self._json({"ok": False, "error": "文件不存在"})
-                    if os.path.getsize(fp) > 4 * 1024 * 1024:
-                        return self._json({"ok": False, "error": "文件太大"})
-                    with open(fp, "r", encoding="utf-8", errors="replace") as f:
-                        txt = f.read(300000)
-                    return self._json({"ok": True, "path": fp, "size": os.path.getsize(fp), "text": txt})
-                except Exception as e:
-                    return self._json({"ok": False, "error": str(e)})
-            if path == '/api/train/sample':
-                return self._json(train_service.add_sample(self._read_json()) or {"ok": True})
-            if path == '/api/train/examples':
-                d = self._read_json()
-                try:
-                    k = int(d.get("k") or 3)
-                except Exception:
-                    k = 3
-                return self._json(train_service.fewshot_examples(d.get("q") or "", k))
-            if path == '/api/train/clean':
-                return self._json(train_service.clean_samples())
-            if path == '/api/train/rate':
-                d = self._read_json()
-                train_service.rate(d.get("id"), int(d.get("score", 0)))
-                return self._json({"ok": True})
-            if path == '/api/train/export':
-                n = train_service.export_chatml()
-                return self._json({"ok": True, "count": n, "path": train_service.chatml_file})
-            if path == '/api/train/start':
-                d = self._read_json()
-                return self._json(train_service.start(int(d.get("rank", 8))))
-            if path == '/api/train/stop':
-                return self._json(train_service.stop())
-            if path == '/api/train/toggle':
-                d = self._read_json()
-                CFG["train_enabled"] = bool(d.get("enabled"))
-                save_json_atomic(CONFIG_FILE, CFG)
-                return self._json({"ok": True, "enabled": CFG["train_enabled"]})
-            if path == '/api/train/apply-lora':
-                d = self._read_json()
-                enable = bool(d.get("enable"))
-                # 明确区分“成功挂载”和“没有 LoRA 文件”，否则前端拿到永远存在的
-                # lora_path 键（值为 ""）会提示“已挂载”，而实际什么都没挂。
-                if enable and not os.path.exists(train_service.lora_file):
-                    return self._json({"ok": False, "lora_path": None,
-                                       "error": "还没有训练好的 self_lora.gguf"})
-                CFG["lora_path"] = train_service.lora_file if enable else ""
-                try:
-                    save_json_atomic(CONFIG_FILE, CFG)
-                except Exception as e:
-                    return self._json({"ok": False, "error": f"写入配置失败: {e}"}, 500)
-                return self._json({"ok": True, "lora_path": CFG["lora_path"]})
-            if path == '/api/train/gen-script':
-                return self._json({"ok": True, **train_service.gen_script_pack()})
-            if path == '/api/train/open-folder':
-                try:
-                    os.startfile(TRAIN_DIR)
-                except Exception as e:
-                    return self._json({"ok": False, "error": str(e)})
-                return self._json({"ok": True})
-            return self._json({"error": "not found"}, 404)
+                res = agent_tools.run_command(args.get("command"), tier, wd,
+                                              timeout=tmo, approved=approved)
+            elif name == "read_file":
+                res = file_tools.read_file(args.get("path"), tier, wd,
+                                           start_line=args.get("start_line", 1),
+                                           max_lines=args.get("max_lines", 2000))
+            elif name == "write_file":
+                res = file_tools.write_file(args.get("path"), args.get("content"),
+                                            tier, wd, approved=approved,
+                                            append=bool(args.get("append")))
+            elif name == "edit_file":
+                res = file_tools.edit_file(args.get("path"), args.get("old_text"),
+                                           args.get("new_text"), tier, wd,
+                                           approved=approved,
+                                           replace_all=bool(args.get("replace_all")))
+            elif name == "list_dir":
+                res = file_tools.list_dir(args.get("path") or wd, tier, wd,
+                                          pattern=args.get("pattern"))
+            elif name == "find_files":
+                res = file_tools.find_files(args.get("path") or wd, tier, wd,
+                                            pattern=args.get("pattern") or "*",
+                                            recursive=args.get("recursive", True))
+            elif name == "make_dir":
+                res = file_tools.make_dir(args.get("path"), tier, wd, approved=approved)
+            elif screen_tools is not None and name in screen_tools.TOOL_NAMES:
+                # 不信任前端：界面开关关掉了，模型硬猜一个工具名过来也必须拒绝，
+                # 否则"用户以为屏幕功能没开、实际鼠标被点了"这种失控绝不能出现。
+                if not CFG.get("screen_mode", False):
+                    return self._json({"ok": False, "denied": True,
+                                       "error": "屏幕读取与操作功能未在设置里开启，"
+                                                "我不会读取或操作你的屏幕。"}, 403)
+                res = screen_tools.execute(
+                    name, args, tier, approved=approved,
+                    save_dir=MEDIA_DIR,
+                    vision_fn=(_screen_vision if CFG.get("screen_ocr", True) else None))
+            elif media_tools is not None and name in media_tools.TOOL_NAMES:
+                # 同样不信任前端：开关没开就必须拒绝，避免"用户以为没开、实际在烧积分出图"
+                if not CFG.get("media_mode", False):
+                    return self._json({"ok": False, "denied": True,
+                                       "error": "图片/视频功能未在设置里开启，"
+                                                "我不会调用识图、生图或视频能力。"}, 403)
+                res = media_tools.execute(name, args, tier,
+                                         ctx=_media_ctx(), approved=approved)
+            else:
+                return self._json({"ok": False, "error": f"未知工具: {name}"}, 400)
         except Exception as e:
-            logging.error("API 异常: " + traceback.format_exc())
-            return self._json({"error": str(e)}, 500)
+            logging.error(f"工具 {name} 执行异常: {e}")
+            return self._json({"ok": False, "error": f"执行异常: {e}"}, 500)
+        status = 200 if (res.get("ok") or not res.get("denied")) else 403
+        return self._json(res, status)
 
+    def _p_api_agent_run(self, path):
+        # 只有用户在界面上点过"允许执行"才会带上 approved=true 到达这里
+        if agent_tools is None:
+            return self._json({"ok": False, "error": "命令执行模块未加载"}, 503)
+        d = self._read_json()
+        if not isinstance(d, dict):
+            return self._json({"ok": False, "error": "bad body"}, 400)
+        cmd = d.get("command")
+        approved = bool(d.get("approved"))
+        tier = agent_tools.normalize_tier(CFG.get("permission_tier", 0))
+        wd = agent_tools.ensure_workdir(CFG.get("workspace") or agent_tools.DEFAULT_WORKDIR)
+        try:
+            tmo = int(d.get("timeout") or agent_tools.DEFAULT_TIMEOUT)
+        except Exception:
+            tmo = agent_tools.DEFAULT_TIMEOUT
+        res = agent_tools.run_command(cmd, tier, wd, timeout=tmo, approved=approved)
+        status = 200 if res.get("ok") or not res.get("denied") else 403
+        return self._json(res, status)
+
+    # ---------- 本地画图服务 ----------
+    def _p_api_agent_check(self, path):
+        # 前端在弹窗之前先问一下策略，提前把"一定不行"的命令挡掉
+        if agent_tools is None:
+            return self._json({"ok": False, "error": "命令执行模块未加载"}, 503)
+        d = self._read_json()
+        tier = agent_tools.normalize_tier(CFG.get("permission_tier", 0))
+        wd = agent_tools.ensure_workdir(CFG.get("workspace") or agent_tools.DEFAULT_WORKDIR)
+        ok, why = agent_tools.check_command((d or {}).get("command"), tier, wd)
+        return self._json({"ok": bool(ok), "reason": why,
+                           "tier": tier, "tier_name": agent_tools.TIER_NAMES[tier],
+                           "workdir": wd})
+
+    def _p_api_image_start(self, path):
+        if image_service is None:
+            return self._json({"ok": False, "error": "画图模块未加载"}, 503)
+        # 同步等待会阻塞很久，这里放线程里跑，前端轮询 /api/image/status
+        if image_service.is_up():
+            return self._json({"ok": True, "running": True, "message": "已在运行"})
+        threading.Thread(target=image_service.start, daemon=True).start()
+        return self._json({"ok": True, "starting": True,
+                           "message": "正在启动画图服务（CPU 模式，约需 20-60 秒）…"})
+
+    def _p_api_image_stop(self, path):
+        if image_service is None:
+            return self._json({"ok": False, "error": "画图模块未加载"}, 503)
+        return self._json(image_service.stop())
+
+    def _p_api_image_txt2img(self, path):
+        if image_service is None:
+            return self._json({"ok": False, "error": "画图模块未加载"}, 503)
+        d = self._read_json()
+        if not isinstance(d, dict):
+            return self._json({"ok": False, "error": "bad body"}, 400)
+        prompt = (d.get("prompt") or "").strip()
+        if not prompt:
+            return self._json({"ok": False, "error": "请先描述要画什么"}, 400)
+        sd = CFG.get("sd") or {}
+        res = image_service.txt2img(
+            prompt=prompt,
+            negative=d.get("negative") or image_service.DEFAULT_NEGATIVE,
+            steps=d.get("steps") or sd.get("steps") or 25,
+            width=d.get("width") or sd.get("width") or 1024,
+            height=d.get("height") or sd.get("height") or 1024,
+            cfg=d.get("cfg") or sd.get("cfg") or 6.0,
+            sampler=d.get("sampler") or sd.get("sampler") or "DPM++ 2M",
+            seed=d.get("seed", -1),
+            model=d.get("model") or image_service.DEFAULT_MODEL,
+        )
+        return self._json(res, 200 if res.get("ok") else 500)
+
+    def _p_api_perf_bench(self, path):
+        return self._json(_perf_bench_start())
+
+    def _p_api_config(self, path):
+        data = self._read_json()
+        if not isinstance(data, dict):
+            return self._json({"error": "bad body"}, 400)
+        # 只接受“类型正确”的值。之前只判断键是否存在，于是 {"port":"abc"} 或
+        # {"extra_args":"..."} 这类坏值会被写进 client_config.json，
+        # 导致 is_port_open/build_cmd 抛 TypeError：模型永远起不来、/api/restart 永久失效。
+        bad = []
+        with CFG_LOCK:
+            for k, v in data.items():
+                if k not in CFG or k in ('server_exe',):
+                    continue
+                cur = CFG[k]
+                if k == 'extra_args':
+                    ok_type = isinstance(v, list) and all(isinstance(x, str) for x in v)
+                elif isinstance(cur, bool):
+                    ok_type = isinstance(v, bool)
+                elif isinstance(cur, int):
+                    ok_type = isinstance(v, int) and not isinstance(v, bool)
+                elif isinstance(cur, float):
+                    ok_type = isinstance(v, (int, float)) and not isinstance(v, bool)
+                elif isinstance(cur, str):
+                    ok_type = isinstance(v, str)
+                elif cur is None:
+                    ok_type = isinstance(v, (str, int, float, bool)) or v is None
+                else:
+                    ok_type = isinstance(v, type(cur))
+                if ok_type:
+                    CFG[k] = v
+                else:
+                    bad.append(k)
+        try:
+            save_json_atomic(CONFIG_FILE, CFG)
+        except Exception as e:
+            return self._json({"error": f"写入配置失败: {e}"}, 500)
+        return self._json({"ok": True, "rejected": bad})
+
+    def _p_api_vision_start(self, path):
+        threading.Thread(target=vision_manager.start_server, daemon=True).start()
+        return self._json({"ok": True})
+
+    def _p_api_vision_ensure(self, path):
+        ok = vision_manager.ensure_running(timeout=180)
+        return self._json({"ok": bool(ok), "port": CFG.get("vision_port", 8082)})
+
+    def _p_api_vision_stop(self, path):
+        vision_manager.stop_server()
+        return self._json({"ok": True})
+
+    def _p_api_media_upload(self, path):
+        data = self._read_json()
+        if not isinstance(data, dict):
+            return self._json({"error": "bad body"}, 400)
+        try:
+            url = media_service.save_data_url(data.get("dataUrl", ""))
+        except ValueError as e:
+            return self._json({"error": str(e)}, 400)
+        return self._json({"ok": True, "url": url})
+
+    def _p_api_sd_txt2img(self, path):
+        return self._json(media_service.sd_txt2img(self._read_json()))
+
+    def _p_api_sd_img2img(self, path):
+        return self._json(media_service.sd_img2img(self._read_json()))
+
+    def _p_api_sd_info(self, path):
+        return self._json(media_service.sd_info())
+
+    def _p_api_comfy_t2v(self, path):
+        return self._json(media_service.comfy_queue("t2v", self._read_json()))
+
+    def _p_api_comfy_i2v(self, path):
+        return self._json(media_service.comfy_queue("i2v", self._read_json()))
+
+    def _p_api_comfy_poll_prefix(self, path):
+        pid = path.rsplit('/', 1)[-1]
+        return self._json(media_service.comfy_poll(pid))
+
+    # ---------- 自我训练 ----------
+    def _p_api_comfy_workflow_prefix(self, path):
+        kind = path.rsplit('/', 1)[-1]
+        data = self._read_json()
+        # 必须校验 kind：save_workflow 对任何非 't2v' 的值都写 i2v 文件。
+        # 之前缺这一步，一个空 body 的 POST /api/comfy/workflow/i2v 就会把
+        # 用户手调的工作流覆盖成 None（文件内容变成 "null"，且无法修复）。
+        if kind not in ('t2v', 'i2v'):
+            return self._json({"error": "bad kind"}, 400)
+        if data.get("reset"):
+            media_service.save_workflow(kind, json.loads(json.dumps(DEFAULT_T2V_WORKFLOW if kind == 't2v' else DEFAULT_I2V_WORKFLOW)))
+            return self._json({"ok": True, "workflow": media_service.load_workflow(kind)})
+        wf = data.get("workflow")
+        if not isinstance(wf, dict) or not wf:
+            return self._json({"error": "workflow 必须是非空 JSON 对象"}, 400)
+        media_service.save_workflow(kind, wf)
+        return self._json({"ok": True})
+
+    def _p_api_media_upload_raw(self, path):
+        try:
+            n = int(self.headers.get('Content-Length') or 0)
+            raw_name = urllib.parse.unquote(self.headers.get('X-Filename') or 'upload.bin')
+            if n <= 0:
+                return self._json({'ok': False, 'error': '空文件'})
+            if n > 512 * 1024 * 1024:
+                return self._json({'ok': False, 'error': '文件过大'})
+            ext = os.path.splitext(raw_name)[1].lower()[:10] or '.bin'
+            os.makedirs(MEDIA_DIR, exist_ok=True)
+            name = 'up_' + str(int(time.time() * 1000)) + '_' + str(abs(hash(raw_name)) % 10000) + ext
+            dst = os.path.join(MEDIA_DIR, name)
+            remain = n
+            with open(dst, 'wb') as f:
+                while remain > 0:
+                    chunk = self.rfile.read(min(1 << 20, remain))
+                    if not chunk:
+                        break
+                    f.write(chunk)
+                    remain -= len(chunk)
+            return self._json({'ok': True, 'url': '/media/' + name, 'name': raw_name})
+        except Exception as e:
+            return self._json({'ok': False, 'error': str(e)})
+
+    def _p_api_kb_add(self, path):
+        d = self._read_json()
+        if kb_service is None:
+            return self._json({"ok": False, "error": "KB 未就绪"})
+        return self._json(kb_service.add(d.get("name") or "未命名", d.get("text") or ""))
+
+    def _p_api_kb_search(self, path):
+        d = self._read_json()
+        if kb_service is None:
+            return self._json({"ok": True, "hits": [], "text": ""})
+        try:
+            k = int(d.get("k") or 3)
+        except Exception:
+            k = 3
+        try:
+            mc = int(d.get("max_chars") or 3000)
+        except Exception:
+            mc = 3000
+        return self._json(kb_service.search(d.get("q") or "", k, mc, d.get("doc_id")))
+
+    def _p_api_kb_list(self, path):
+        return self._json({"ok": True, "docs": (kb_service.list() if kb_service else [])})
+
+    def _p_api_logs(self, path):
+        _qs = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+        _src2 = (_qs.get('src') or ['server'])[0]
+        try:
+            _t2 = int((_qs.get('tail') or ['400'])[0])
+        except Exception:
+            _t2 = 400
+        return self._json(_logs_tail(_src2, _t2))
+
+    def _p_api_kb_delete(self, path):
+        d = self._read_json()
+        return self._json(kb_service.delete(d.get("id") or "") if kb_service else {"ok": True})
+
+    def _p_api_file_preview(self, path):
+        d = self._read_json()
+        fp = d.get("path") or ""
+        try:
+            if not fp:
+                return self._json({"ok": False, "error": "缺少 path"}, 400)
+            if not _preview_allowed(fp):
+                return self._json({"ok": False, "error": "不在允许预览的目录内"}, 403)
+            if not os.path.exists(fp):
+                return self._json({"ok": False, "error": "文件不存在"})
+            if os.path.getsize(fp) > 4 * 1024 * 1024:
+                return self._json({"ok": False, "error": "文件太大"})
+            with open(fp, "r", encoding="utf-8", errors="replace") as f:
+                txt = f.read(300000)
+            return self._json({"ok": True, "path": fp, "size": os.path.getsize(fp), "text": txt})
+        except Exception as e:
+            return self._json({"ok": False, "error": str(e)})
+
+    def _p_api_train_sample(self, path):
+        return self._json(train_service.add_sample(self._read_json()) or {"ok": True})
+
+    def _p_api_train_examples(self, path):
+        d = self._read_json()
+        try:
+            k = int(d.get("k") or 3)
+        except Exception:
+            k = 3
+        return self._json(train_service.fewshot_examples(d.get("q") or "", k))
+
+    def _p_api_train_clean(self, path):
+        return self._json(train_service.clean_samples())
+
+    def _p_api_train_rate(self, path):
+        d = self._read_json()
+        train_service.rate(d.get("id"), int(d.get("score", 0)))
+        return self._json({"ok": True})
+
+    def _p_api_train_export(self, path):
+        n = train_service.export_chatml()
+        return self._json({"ok": True, "count": n, "path": train_service.chatml_file})
+
+    def _p_api_train_start(self, path):
+        d = self._read_json()
+        return self._json(train_service.start(int(d.get("rank", 8))))
+
+    def _p_api_train_stop(self, path):
+        return self._json(train_service.stop())
+
+    def _p_api_train_toggle(self, path):
+        d = self._read_json()
+        CFG["train_enabled"] = bool(d.get("enabled"))
+        save_json_atomic(CONFIG_FILE, CFG)
+        return self._json({"ok": True, "enabled": CFG["train_enabled"]})
+
+    def _p_api_train_apply_lora(self, path):
+        d = self._read_json()
+        enable = bool(d.get("enable"))
+        # 明确区分“成功挂载”和“没有 LoRA 文件”，否则前端拿到永远存在的
+        # lora_path 键（值为 ""）会提示“已挂载”，而实际什么都没挂。
+        if enable and not os.path.exists(train_service.lora_file):
+            return self._json({"ok": False, "lora_path": None,
+                               "error": "还没有训练好的 self_lora.gguf"})
+        CFG["lora_path"] = train_service.lora_file if enable else ""
+        try:
+            save_json_atomic(CONFIG_FILE, CFG)
+        except Exception as e:
+            return self._json({"ok": False, "error": f"写入配置失败: {e}"}, 500)
+        return self._json({"ok": True, "lora_path": CFG["lora_path"]})
+
+    def _p_api_train_gen_script(self, path):
+        return self._json({"ok": True, **train_service.gen_script_pack()})
+
+    def _p_api_train_open_folder(self, path):
+        try:
+            os.startfile(TRAIN_DIR)
+        except Exception as e:
+            return self._json({"ok": False, "error": str(e)})
+        return self._json({"ok": True})
+
+    def _post_dispatch(self, path):
+        for _pred, _name in _POST_ROUTES:
+            if _pred(path):
+                _r = getattr(self, _name)(path)
+                if _r is _NEXT:
+                    continue
+                return _r
+        return self._json({"error": "not found"}, 404)
     def log_message(self, format, *args):
         pass
 
