@@ -40,9 +40,12 @@
   var st = { ready: false, failed: null, morphs: 0, frames: 0 };
   window.__state = st;
 
-  var renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
-  // 她在界面上只有 100～150px 高：内部按 2.5～3 倍渲染再缩下去，边缘才不糊
-  renderer.setPixelRatio(Math.min(Math.max(window.devicePixelRatio || 1, 2.5), 3));
+  // preserveDrawingBuffer 会让每一帧多一次全画布拷贝，
+  // 而这个 canvas 从来没有被 toDataURL / captureStream 读过，完全是白花的开销。
+  var renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: false });
+  // 她在界面上只有 100～150px 高：内部按 2～2.5 倍渲染再缩下去，边缘就够清晰了。
+  // 原来固定 2.5～3 倍，像素数是现在的 1.5～2 倍，还要持续 60fps。
+  renderer.setPixelRatio(Math.min(Math.max(window.devicePixelRatio || 1, 2), 2.5));
   renderer.setSize(W, H);
   renderer.outputEncoding = THREE.sRGBEncoding;
   /* 不用 ACES：AI 贴图已经带烘焙色调，再做一次电影色调会偏色发灰 */
@@ -223,8 +226,19 @@
   function loop() {
     requestAnimationFrame(function (now) {
       if (!st.ready) return loop();
+      // 窗口被最小化或切到别的应用：一帧都不画。
+      if (document.hidden) return loop();
       if (!ptr.t0) ptr.t0 = now;
       var t = (now - ptr.t0) / 1000;
+      // 空闲节流：只剩呼吸与微摆头时 30fps 看不出差别（动画全按 t 计时，不会变慢）；
+      // 交互、生成、连击这些期间才跑满帧。
+      var busy = ptr.dragging || ptr.hover || ptr.pokeT > 0 || ptr.reactT > 0 ||
+                 ptr.dizzy > 0 || ptr.jumpT > 0 || ptr.generating ||
+                 Math.abs(ptr.springV || 0) > 0.002 ||
+                 (window.__hearts && window.__hearts.length) ? 1 : 0;
+      var gap = busy ? 0 : 33;
+      if (gap && now - (st.lastDraw || 0) < gap) return loop();
+      st.lastDraw = now;
 
       ptr.x += (ptr.tx - ptr.x) * 0.10;
       ptr.y += (ptr.ty - ptr.y) * 0.10;
@@ -397,6 +411,12 @@
 
       renderer.render(scene, cam);
       st.frames++;
+      // 自报帧率：排查卡顿时直接看 window.__state.fps
+      if (!st.fpsT) { st.fpsT = now; st.fpsBase = st.frames; }
+      else if (now - st.fpsT >= 1000) {
+        st.fps = Math.round((st.frames - (st.fpsBase || 0)) * 1000 / (now - st.fpsT));
+        st.fpsT = now; st.fpsBase = st.frames;
+      }
       loop();
     });
   }

@@ -36405,6 +36405,9 @@ body.zx5 .zx-mascot-live.m3d .zx-mascot-drone-wrap,
 body.zx5 .zx-mascot-live.m3d .zx-mascot-shadow{
   display:none !important;
 }
+/* 3D 接管时 2D 层只剩一张看不见的底图：把它的 CSS 动画也停掉，
+   否则 opacity:0 的元素照样让合成器每帧跑一遍 transform/filter */
+body.zx5 .zx-mascot-live.m3d .zx-mascot-rig *{animation-play-state:paused !important}
 
 /* 厚度层：角色背后叠几份压暗的同一张图，转起来就露出实体侧面（伪挤出） */
 body.zx5 .zx-mascot-thick{
@@ -36726,11 +36729,16 @@ body.zx5.zx-calm .zx-mascot-rig{transform:none !important}
     if (!S.running) return;
     /* 后台标签页 / 元素滚出视口时别烧 CPU：直接跳过这一帧 */
     if (doc.hidden || !S.rig || !S.rig.isConnected) { raf(loop); return; }
+    /* 3D 形象接管时 2D 层已被隐藏，别再每帧算正弦、写看样式的 CSS 变量 */
+    if (S.live && S.live.classList.contains('m3d')) { raf(loop); return; }
     if (!S.t0) S.t0 = now;
     var t = (now - S.t0) / 1000;
 
     if (S.pointer && S.live) {
-      var r = S.live.getBoundingClientRect();
+      /* 每帧 getBoundingClientRect 会强制同步布局；布局只会在 resize/滚动/换落点时变，
+         所以最多每 250ms 量一次，其余帧复用缓存 */
+      if (!S.rect || now - (S.rectT || 0) > 250) { S.rect = S.live.getBoundingClientRect(); S.rectT = now; }
+      var r = S.rect;
       var cx = r.left + r.width * 0.5, cy = r.top + r.height * 0.42;
       var dx = (S.pointer.x - cx) / Math.max(60, r.width * 1.6);
       var dy = (S.pointer.y - cy) / Math.max(60, r.height * 1.6);
@@ -36906,6 +36914,10 @@ body.zx5.zx-calm .zx-mascot-rig{transform:none !important}
     box.addEventListener('pointermove', function (e) {
       S.pointer = { x: e.clientX, y: e.clientY };
     });
+    /* 布局一变就把缓存的矩形作废（滚动/缩放/侧栏开合） */
+    var dropRect = function () { S.rect = null; };
+    window.addEventListener('resize', dropRect);
+    window.addEventListener('scroll', dropRect, true);
     box.addEventListener('pointerleave', function () {
       S.pointer = null;
       clearTimeout(hoverT);
@@ -37159,6 +37171,10 @@ body.zx5.zx-calm .zx-mascot-rig{transform:none !important}
   }
 
   function loop(now) {
+    /* 后台标签页、宿主被移除、或 3D 形象接管（骨骼层此时不可见）时，一帧活都不做 */
+    if (document.hidden || !S.host || !S.host.isConnected || S.host.classList.contains('m3d')) {
+      S.last = now; raf(loop); return;
+    }
     S.frames++;
     if (!S.last) S.last = now;
     var dt = Math.min(0.05, (now - S.last) / 1000 || 0.016);
@@ -37174,6 +37190,7 @@ body.zx5.zx-calm .zx-mascot-rig{transform:none !important}
     if (!box || box.__skel) return;
     box.__skel = true;
     S.inited = true;
+    S.host = box;
 
     // 创建骨架容器（绝对定位覆盖角色区域）
     // 部件全部按 K=0.365 从 360x538 立绘预缩放，页面里不再做 CSS scale
