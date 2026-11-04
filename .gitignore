@@ -1,0 +1,68 @@
+# ── 体积巨大的第三方运行时与模型：几十 GB，绝不入库 ──────────────
+forge/
+sd/
+llama-*-bin-*/
+cudart-*/
+_vendor/
+*.zip
+*.7z
+*.exe
+*.gguf
+*.onnx
+*.safetensors
+*.ckpt
+*.pth
+*.pt
+
+# ── 过程目录：实验、备份、回收站、工作台 ─────────────────────────
+workspace/
+_attic/
+_trash_*/
+toolbox/
+
+# ── 运行期数据（用户会话、媒体、模型、日志） ─────────────────────
+zx_data/
+app/zx_data/
+*.log
+*.log.*
+
+# ── 模型与素材大文件 ─────────────────────────────────────────────
+*.glb
+*.gltf
+*.bin
+*.blend
+*.blend1
+*.vrm
+*.fbx
+*.psd
+*.mp3
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.gif
+*.svg
+*.ico
+
+# ── 手工备份：改名即备份是本项目历史习惯，先挡住，别混进提交 ──────
+*.bak
+*.bak_*
+*.bak-*
+*.orig
+*~
+
+# ── 过程产物 ─────────────────────────────────────────────────────
+_edge_*/
+_dump.html
+_served.html
+_serve_test.html
+
+# ── Python / 编辑器 / 系统 ───────────────────────────────────────
+__pycache__/
+*.py[cod]
+.ruff_cache/
+.pytest_cache/
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini

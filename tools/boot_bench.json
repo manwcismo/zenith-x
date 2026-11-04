@@ -1,0 +1,83 @@
+[
+  {
+    "case": "baseline",
+    "port": 0.29,
+    "ready": 13.66,
+    "first_tok": 1.06,
+    "total_to_first": 14.73,
+    "load_time": null,
+    "round": 1
+  },
+  {
+    "case": "no-repack",
+    "port": 0.27,
+    "ready": 12.84,
+    "first_tok": 1.06,
+    "total_to_first": 13.9,
+    "load_time": null,
+    "round": 1
+  },
+  {
+    "case": "nommap",
+    "port": 0.26,
+    "ready": 15.13,
+    "first_tok": 0.41,
+    "total_to_first": 15.53,
+    "load_time": null,
+    "round": 1
+  },
+  {
+    "case": "baseline",
+    "port": 0.27,
+    "ready": 10.68,
+    "first_tok": 0.97,
+    "total_to_first": 11.65,
+    "load_time": null,
+    "round": 2
+  },
+  {
+    "case": "no-repack",
+    "port": 0.27,
+    "ready": 8.82,
+    "first_tok": 0.53,
+    "total_to_first": 9.35,
+    "load_time": null,
+    "round": 2
+  },
+  {
+    "case": "nommap",
+    "port": 0.27,
+    "ready": 14.45,
+    "first_tok": 0.43,
+    "total_to_first": 14.89,
+    "load_time": null,
+    "round": 2
+  },
+  {
+    "case": "baseline",
+    "port": 0.28,
+    "ready": 9.72,
+    "first_tok": 0.86,
+    "total_to_first": 10.58,
+    "load_time": null,
+    "round": 3
+  },
+  {
+    "case": "no-repack",
+    "port": 0.27,
+    "ready": 8.41,
+    "first_tok": 0.67,
+    "total_to_first": 9.08,
+    "load_time": null,
+    "round": 3
+  },
+  {
+    "case": "nommap",
+    "port": 0.27,
+    "ready": 14.38,
+    "first_tok": 0.54,
+    "total_to_first": 14.93,
+    "load_time": null,
+    "round": 3
+  }
+]

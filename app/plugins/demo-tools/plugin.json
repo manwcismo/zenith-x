@@ -1,0 +1,46 @@
+{
+  "id": "demo-tools",
+  "name": "示例工具包",
+  "version": "1.0.0",
+  "author": "千问助手",
+  "description": "演示插件如何向智能体提供工具：读取本机环境信息、回显一段文字。可以照抄这个目录改造自己的插件",
+  "enabledByDefault": true,
+  "tools": [
+    {
+      "name": "demo_sysinfo",
+      "description": "查看当前电脑的运行环境：操作系统、Python 版本、CPU 核心数、磁盘剩余空间。排查环境问题时先用它",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "detail": {
+            "type": "boolean",
+            "description": "是否返回完整信息（默认 false，只返回摘要）"
+          }
+        }
+      },
+      "timeout": 20,
+      "exec": {
+        "type": "stdio",
+        "command": ["python", "main.py"],
+        "cwd": "."
+      }
+    },
+    {
+      "name": "demo_echo",
+      "description": "把输入的文字原样返回，用于验证插件工具链路是否通畅",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "text": {"type": "string", "description": "要回显的文字"}
+        },
+        "required": ["text"]
+      },
+      "timeout": 10,
+      "exec": {
+        "type": "stdio",
+        "command": ["python", "main.py"],
+        "cwd": "."
+      }
+    }
+  ]
+}

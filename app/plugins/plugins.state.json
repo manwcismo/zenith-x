@@ -1,0 +1,9 @@
+{
+  "enabled": [
+    "claude-style",
+    "zz-verify-force",
+    "zz-set-theme",
+    "demo-tools"
+  ],
+  "disabled": []
+}

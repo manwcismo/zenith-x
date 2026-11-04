@@ -1,0 +1,14 @@
+[
+  {
+    "case": "baseline",
+    "ready": 10.28,
+    "disk_read_gb": 14.44,
+    "eff_gbs": 1.4
+  },
+  {
+    "case": "no-repack",
+    "ready": 7.99,
+    "disk_read_gb": 4.66,
+    "eff_gbs": 0.58
+  }
+]

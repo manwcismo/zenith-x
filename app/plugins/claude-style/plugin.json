@@ -1,0 +1,10 @@
+{
+  "id": "claude-style",
+  "name": "Claude Code Style",
+  "version": "0.16.2",
+  "author": "移植自 Nwflower/dsh-claude-style",
+  "description": "Claude Code Desktop 的暖纸感观感：米白底 + #d97757 主色 + 衬线标题 / 无衬线正文 / 等宽代码三字体分工",
+  "css": ["style.css"],
+  "js": ["main.js"],
+  "enabledByDefault": true
+}

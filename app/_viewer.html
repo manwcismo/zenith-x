@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<title>GLB check</title>
+<style>
+  html,body{margin:0;height:100%;background:#12141a;overflow:hidden}
+  canvas{display:block}
+  #tip{position:fixed;left:12px;bottom:10px;color:#8b93a1;font:12px system-ui;z-index:5}
+</style>
+</head>
+<body>
+<div id="tip">loading…</div>
+<script src="/vendor/three/three.min.js"></script>
+<script src="/vendor/three/GLTFLoader.js"></script>
+<script>
+(function () {
+  var W = window.innerWidth, H = window.innerHeight;
+  var renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+  renderer.setPixelRatio(1);
+  renderer.setSize(W, H);
+  renderer.outputEncoding = THREE.sRGBEncoding;
+  document.body.appendChild(renderer.domElement);
+
+  var scene = new THREE.Scene();
+
+  var cam = new THREE.PerspectiveCamera(38, W / H, 0.1, 100);
+  cam.position.set(0, 1.35, 3.2);
+  cam.lookAt(0, 1.0, 0);
+
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x333344, 1.15));
+  var d1 = new THREE.DirectionalLight(0xffffff, 1.5); d1.position.set(2, 4, 3); scene.add(d1);
+  var d2 = new THREE.DirectionalLight(0xff5566, 0.7); d2.position.set(-3, 2, 2); scene.add(d2);
+  var d3 = new THREE.DirectionalLight(0x88aaff, 0.5); d3.position.set(0, 1, -3); scene.add(d3);
+
+  var tip = document.getElementById('tip');
+  new THREE.GLTFLoader().load('/zx_data/models/kizuna.glb', function (gltf) {
+    var root = gltf.scene;
+    scene.add(root);
+
+    // 统一缩放 + 摆正
+    var box = new THREE.Box3().setFromObject(root);
+    var size = new THREE.Vector3(); box.getSize(size);
+    var center = new THREE.Vector3(); box.getCenter(center);
+    var k = 1.55 / Math.max(size.x, size.y, size.z);
+    root.scale.setScalar(k);
+    box.setFromObject(root);
+    box.getCenter(center);
+    root.position.sub(center);
+    root.position.y += (box.max.y - box.min.y) / 2 * 0;
+
+    // 轻微的 3/4 侧身，便于看厚度
+    root.rotation.y = -0.35;
+
+    var meshes = 0, mats = {};
+    root.traverse(function (o) {
+      if (o.isMesh) {
+        meshes++;
+        var m = o.material;
+        if (m) mats[m.name || m.uuid] = 1;
+        if (m && m.map) m.map.encoding = THREE.sRGBEncoding;
+      }
+    });
+    tip.textContent = 'meshes ' + meshes + ' · mats ' + Object.keys(mats).length + ' · size ' + size.x.toFixed(2) + '×' + size.y.toFixed(2) + '×' + size.z.toFixed(2);
+    window.__ready = true;
+  }, undefined, function (e) {
+    tip.textContent = 'LOAD ERROR: ' + (e && e.message || e);
+    window.__ready = 'error';
+  });
+
+  function loop() { requestAnimationFrame(loop); renderer.render(scene, cam); }
+  loop();
+})();
+</script>
+</body>
+</html>

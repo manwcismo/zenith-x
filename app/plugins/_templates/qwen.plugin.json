@@ -1,0 +1,31 @@
+{
+  "_说明": [
+    "把这个文件放到任意 DSH 插件目录（~/.dsh/plugins/<插件>/）下，命名为 qwen.plugin.json，",
+    "千问助手就会把这里声明的 tools 注册给智能体。它的 client.js 不会被加载（那是 DSH 的 React 运行时）。",
+    "css / js 字段在这里会被忽略，写不写都一样。",
+    "放好后：设置 → 插件 → 重新扫描。"
+  ],
+  "id": "dsh-demo-bridge",
+  "name": "DSH 插件工具桥（示例）",
+  "version": "1.0.0",
+  "description": "把 DSH 插件目录里的命令行能力暴露成千问助手的工具",
+  "enabledByDefault": false,
+  "tools": [
+    {
+      "name": "dsh_demo_run",
+      "description": "调用该 DSH 插件目录下的脚本。演示用，实际请把 command 换成插件自带的 CLI",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "arg": { "type": "string", "description": "传给脚本的参数" }
+        }
+      },
+      "timeout": 60,
+      "exec": {
+        "type": "stdio",
+        "command": ["node", "cli.js"],
+        "cwd": "."
+      }
+    }
+  ]
+}

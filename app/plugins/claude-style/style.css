@@ -1,0 +1,1032 @@
+/* =============================================================================
+   claude-style · style.css
+   把 Claude Code 的设计语言移植到「千问助手」现有的 HTML/CSS/JS 上。
+   -----------------------------------------------------------------------------
+   作用域约定（可自检）：
+     · 除 4 条 @font-face 外，本文件每一条选择器都以 html[data-theme="claude"] 开头。
+     · 深色 = html[data-theme="claude"]（默认）
+       浅色 = html[data-theme="claude"][data-claude-palette="light"]
+     · data-theme 为 dark/light/amoled/ocean 时，本文件对页面零影响。
+   禁止项：@import 远程资源 / DSH 类名 / 任何 JS。
+   ============================================================================= */
+
+/* =============================================================================
+   0 · 字体（真实可变字体，随插件分发；只有这一节在作用域之外）
+   ============================================================================= */
+@font-face{
+  font-family:"Inter";
+  src:url("fonts/InterVariable.woff2") format("woff2");
+  font-weight:100 900;font-style:normal;font-display:swap;
+}
+@font-face{
+  font-family:"Noto Serif";
+  src:url("fonts/NotoSerifVariable.woff2") format("woff2");
+  font-weight:100 900;font-style:normal;font-display:swap;
+}
+@font-face{
+  font-family:"JetBrainsMono";
+  src:url("fonts/JetBrainsMonoVariable.ttf") format("truetype");
+  font-weight:100 800;font-style:normal;font-display:swap;
+}
+@font-face{
+  font-family:"JetBrainsMono";
+  src:url("fonts/JetBrainsMonoItalicVariable.ttf") format("truetype");
+  font-weight:100 800;font-style:italic;font-display:swap;
+}
+
+/* =============================================================================
+   1 · 令牌层 · 深色（默认）
+   1.1 私有令牌：只服务本皮肤，前缀 --cl-
+   1.2 宿主令牌：覆盖千问既有的 CSS 变量（变量名逐条对应 QwenApp.py）
+   ============================================================================= */
+html[data-theme="claude"]{
+  color-scheme:dark;
+
+  /* —— 字体栈：衬线标题 / 无衬线正文 / 等宽代码，三分工 —— */
+  --cl-serif:"Noto Serif","Source Han Serif SC","Songti SC","SimSun",Georgia,serif;
+  --cl-sans:"Inter","Microsoft YaHei UI","Microsoft YaHei",-apple-system,"Segoe UI",system-ui,sans-serif;
+  --cl-mono:"JetBrainsMono","JetBrains Mono","Cascadia Mono",Consolas,"Microsoft YaHei",monospace;
+
+  /* —— 表面阶梯：从不纯黑的暖炭灰往上抬 —— */
+  --cl-canvas:#141413;
+  --cl-sidebar:#141413;
+  --cl-raise-1:#1c1b1a;
+  --cl-raise-2:#242320;
+  --cl-raise-3:#2e2c29;
+  --cl-overlay:#242320;
+  --cl-popover:rgba(36,35,32,.94);
+  --cl-bubble:rgba(255,255,255,.06);
+  --cl-table-head:#242320;
+
+  /* —— 描边：深色下不是颜色而是高光，三档半透明白 —— */
+  --cl-border-1:rgba(255,255,255,.09);
+  --cl-border-2:rgba(255,255,255,.18);
+  --cl-border-3:rgba(255,255,255,.30);
+
+  /* —— 文字四档 —— */
+  --cl-ink:#faf9f5;
+  --cl-ink-2:#b0aea5;
+  --cl-ink-3:#8f8d84;
+  --cl-ink-4:#6b6a65;
+
+  /* —— 唯一主色：陶土橙，用量压在 10% 以内 —— */
+  --cl-accent:#d97757;
+  --cl-accent-hover:#e08a6d;
+  --cl-accent-wash:rgba(217,119,87,.16);
+
+  /* —— 中性交互洗色 —— */
+  --cl-wash:rgba(255,255,255,.06);
+  --cl-wash-strong:rgba(255,255,255,.10);
+
+  /* —— 代码 —— */
+  --cl-code-body:#cfc9bb;
+  --cl-code-ink:#e8a08a;
+  --cl-code-inline-bg:rgba(255,255,255,.05);
+
+  /* —— 链接与状态 —— */
+  --cl-link:#e08a6d;
+  --cl-link-hover:#f0a488;
+  --cl-success:#8cbf96;
+  --cl-warn:#e2a45f;
+  --cl-danger:#e07a6a;
+
+  /* —— 阴影：克制，只做分层不做装饰 —— */
+  --cl-shadow:0 4px 16px rgba(0,0,0,.30),0 1px 3px rgba(0,0,0,.14);
+  --cl-shadow-pop:0 8px 28px rgba(0,0,0,.45);
+
+  /* —— 焦点与选区 —— */
+  --cl-focus-halo:#faf9f5;
+  --cl-select-bg:#3366d0;
+  --cl-select-ink:#ffffff;
+
+  /* —— 滚动条 —— */
+  --cl-scroll:rgba(58,56,51,.9);
+  --cl-scroll-hover:rgba(107,106,101,.9);
+
+  /* —— 节奏：4px 栅格 —— */
+  --cl-s1:4px;--cl-s2:8px;--cl-s3:12px;--cl-s4:16px;--cl-s5:24px;--cl-s6:32px;
+
+  /* ===== 1.2 覆盖千问既有的 CSS 变量 ===== */
+  --bg-color:var(--cl-canvas);
+  --chat-bg:var(--cl-canvas);
+  --sidebar-bg:var(--cl-sidebar);
+  --user-bubble:var(--cl-bubble);
+  --ai-bubble:transparent;
+  --text-primary:var(--cl-ink);
+  --text-secondary:var(--cl-ink-2);
+  --text-faint:var(--cl-ink-3);
+  --border-color:var(--cl-border-1);
+  --input-bg:var(--cl-raise-1);
+  --hover-bg:var(--cl-wash);
+  --modal-bg:var(--cl-overlay);
+  --code-bg:var(--cl-raise-1);
+  --code-header:var(--cl-raise-2);
+  --success-color:var(--cl-success);
+  --danger-color:var(--cl-danger);
+  --warn-color:var(--cl-warn);
+  --shadow:var(--cl-shadow);
+  --glass:var(--cl-wash);
+  --accent:var(--cl-accent);
+  --accent-soft:var(--cl-accent-wash);
+  --font-family:var(--cl-sans);
+  --mono-font:var(--cl-mono);
+  --radius-lg:10px;--radius-md:8px;--radius-sm:4px;--radius-pill:8px;
+}
+
+/* =============================================================================
+   2 · 令牌层 · 浅色（暖米白纸感，不是白）
+   由 data-claude-palette="light" 触发；千问自身的浅色主题 light 与本皮肤无关。
+   ============================================================================= */
+html[data-theme="claude"][data-claude-palette="light"]{
+  color-scheme:light;
+
+  --cl-canvas:#fcfcfb;
+  --cl-sidebar:#fbfbf9;
+  --cl-raise-1:#f9f9f6;
+  --cl-raise-2:#ffffff;
+  --cl-raise-3:#f0efe9;
+  --cl-overlay:#ffffff;
+  --cl-popover:rgba(255,255,255,.94);
+  --cl-bubble:#f0f0ef;
+  --cl-table-head:#f0f0ef;
+
+  --cl-border-1:#e8e6dc;
+  --cl-border-2:#dedcd2;
+  --cl-border-3:#d0cdc1;
+
+  --cl-ink:#141413;
+  --cl-ink-2:#6e6a60;
+  --cl-ink-3:#8f8a7e;
+  --cl-ink-4:#a6a094;
+
+  --cl-accent:#d97757;
+  --cl-accent-hover:#c6613f;
+  --cl-accent-wash:rgba(217,119,87,.12);
+
+  --cl-wash:rgba(20,20,19,.05);
+  --cl-wash-strong:rgba(20,20,19,.08);
+
+  --cl-code-body:#2a2724;
+  --cl-code-ink:#943333;
+  --cl-code-inline-bg:rgba(20,20,19,.05);
+
+  --cl-link:#c6613f;
+  --cl-link-hover:#a94f2f;
+  --cl-success:#3d7550;
+  --cl-warn:#a4621d;
+  --cl-danger:#b3402f;
+
+  --cl-shadow:0 4px 18px rgba(20,20,19,.10),0 1px 3px rgba(20,20,19,.05);
+  --cl-shadow-pop:0 8px 24px rgba(20,20,19,.12);
+
+  --cl-focus-halo:#141413;
+  --cl-scroll:rgba(208,205,193,.9);
+  --cl-scroll-hover:rgba(143,138,126,.8);
+}
+
+/* =============================================================================
+   3 · 基础：画布、排版基线
+   ============================================================================= */
+html[data-theme="claude"] body{
+  background:var(--cl-canvas);
+  color:var(--cl-ink);
+  font-family:var(--cl-sans);
+  font-size:var(--fs-base);
+  line-height:1.6;
+  letter-spacing:.002em;
+  -webkit-font-smoothing:antialiased;
+}
+html[data-theme="claude"] ::selection{background:var(--cl-select-bg);color:var(--cl-select-ink)}
+html[data-theme="claude"] .msg ::selection,
+html[data-theme="claude"] .msg::selection{background:var(--cl-select-bg);color:var(--cl-select-ink)}
+
+/* 焦点：描边不用主色，用墨色的 1px 光环（深色下反相为象牙白） */
+html[data-theme="claude"] button:focus-visible,
+html[data-theme="claude"] a:focus-visible,
+html[data-theme="claude"] input:focus-visible,
+html[data-theme="claude"] textarea:focus-visible,
+html[data-theme="claude"] select:focus-visible,
+html[data-theme="claude"] [tabindex]:focus-visible{outline:1px solid var(--cl-focus-halo);outline-offset:2px}
+
+/* 滚动条：细、无轨道色 */
+html[data-theme="claude"] ::-webkit-scrollbar{width:9px;height:9px}
+html[data-theme="claude"] ::-webkit-scrollbar-track{background:transparent}
+html[data-theme="claude"] ::-webkit-scrollbar-thumb{background:var(--cl-scroll);border-radius:99px;border:2px solid transparent;background-clip:padding-box}
+html[data-theme="claude"] ::-webkit-scrollbar-thumb:hover{background:var(--cl-scroll-hover);border:2px solid transparent;background-clip:padding-box}
+
+/* =============================================================================
+   4 · 侧边栏
+   ============================================================================= */
+html[data-theme="claude"] .sidebar{
+  width:272px;
+  padding:var(--cl-s4) var(--cl-s3);
+  background:var(--cl-sidebar);
+  border-right:1px solid var(--cl-border-1);
+}
+/* 宿主的 .sidebar.collapsed 是 (0,2,0)，会被下面带作用域的 (0,2,1) 压掉 —— 整条镜像回来 */
+html[data-theme="claude"] .sidebar.collapsed{width:0;padding:0;overflow:hidden;border-right:none}
+html[data-theme="claude"] .logo{
+  font-family:var(--cl-sans);
+  font-size:15px;
+  font-weight:600;
+  letter-spacing:-.005em;
+  color:var(--cl-ink);
+  padding-left:var(--cl-s2);
+  margin-bottom:var(--cl-s4);
+  gap:var(--cl-s2);
+}
+html[data-theme="claude"] .logo .badge{
+  font-family:var(--cl-mono);
+  font-size:9.5px;
+  font-weight:500;
+  letter-spacing:.10em;
+  text-transform:uppercase;
+  background:var(--cl-accent-wash);
+  color:var(--cl-accent);
+  border-radius:var(--cl-s1);
+  padding:2px 6px;
+}
+html[data-theme="claude"] .brand-mark{width:20px;height:20px;border-radius:var(--cl-s1)}
+
+html[data-theme="claude"] .new-chat-btn{
+  border:1px solid var(--cl-border-2);
+  border-radius:var(--radius-md);
+  background:transparent;
+  color:var(--cl-ink);
+  font-size:13px;
+  font-weight:500;
+  letter-spacing:.01em;
+  padding:9px var(--cl-s3);
+  margin-bottom:var(--cl-s2);
+  transition:background-color .12s ease,border-color .12s ease;
+}
+html[data-theme="claude"] .new-chat-btn:hover{
+  background:var(--cl-wash);
+  border-color:var(--cl-border-3);
+  transform:none;
+}
+
+html[data-theme="claude"] .side-tools{gap:var(--cl-s1);margin-bottom:var(--cl-s2)}
+html[data-theme="claude"] .side-tools button{
+  border:1px solid transparent;
+  border-radius:var(--radius-sm);
+  font-size:12px;
+  color:var(--cl-ink-2);
+  padding:6px 0;
+  transition:background-color .12s ease,color .12s ease;
+}
+html[data-theme="claude"] .side-tools button:hover{background:var(--cl-wash);color:var(--cl-ink)}
+
+html[data-theme="claude"] .search-box{margin-bottom:var(--cl-s3)}
+html[data-theme="claude"] .search-box input{
+  height:34px;
+  border:1px solid var(--cl-border-1);
+  border-radius:var(--radius-md);
+  background:transparent;
+  color:var(--cl-ink);
+  font-size:12.5px;
+  padding:0 var(--cl-s3) 0 30px;
+  transition:border-color .12s ease,box-shadow .12s ease;
+}
+html[data-theme="claude"] .search-box input::placeholder{color:var(--cl-ink-4)}
+html[data-theme="claude"] .search-box input:focus{
+  border-color:var(--cl-border-3);
+  box-shadow:0 0 0 1px var(--cl-focus-halo) inset;
+  background:transparent;
+}
+html[data-theme="claude"] .search-box::before{color:var(--cl-ink-4);font-size:14px}
+
+html[data-theme="claude"] .group-label{
+  font-family:var(--cl-mono);
+  font-size:10px;
+  letter-spacing:.10em;
+  text-transform:uppercase;
+  color:var(--cl-ink-4);
+  padding:var(--cl-s2) var(--cl-s2) var(--cl-s1);
+}
+html[data-theme="claude"] .history-list{gap:var(--cl-s2);padding-right:2px}
+html[data-theme="claude"] .history-group{gap:1px}
+html[data-theme="claude"] .history-item{
+  border-radius:var(--radius-sm);
+  font-size:12.5px;
+  color:var(--cl-ink-2);
+  padding:7px var(--cl-s2);
+  transition:background-color .12s ease,color .12s ease;
+}
+html[data-theme="claude"] .history-item:hover{background:var(--cl-wash);color:var(--cl-ink)}
+html[data-theme="claude"] .history-item.active{
+  background:var(--cl-wash-strong);
+  color:var(--cl-ink);
+  font-weight:500;
+  box-shadow:inset 2px 0 0 var(--cl-accent);
+}
+html[data-theme="claude"] .history-item .actions button:hover{background:var(--cl-wash-strong);color:var(--cl-ink)}
+html[data-theme="claude"] .history-item .pin-mark{color:var(--cl-accent)}
+
+html[data-theme="claude"] .agent-perm{margin:0 0 var(--cl-s1)}
+html[data-theme="claude"] .agent-perm-btn{
+  border:1px solid var(--cl-border-1);
+  border-radius:var(--radius-md);
+  background:transparent;
+  color:var(--cl-ink-2);
+  font-size:12px;
+  padding:7px var(--cl-s2);
+}
+html[data-theme="claude"] .agent-perm-btn:hover{background:var(--cl-wash);color:var(--cl-ink)}
+html[data-theme="claude"] .agent-perm-btn.t1{border-color:var(--cl-accent);color:var(--cl-accent)}
+html[data-theme="claude"] .agent-perm-btn.t2{border-color:var(--cl-danger);color:var(--cl-danger)}
+html[data-theme="claude"] .agent-perm-menu{
+  background:var(--cl-popover);
+  backdrop-filter:blur(16px) saturate(1.4);
+  border:1px solid var(--cl-border-2);
+  border-radius:var(--radius-md);
+  padding:var(--cl-s1);
+  box-shadow:var(--cl-shadow-pop);
+}
+html[data-theme="claude"] .apm-item{border-radius:var(--radius-sm);padding:7px var(--cl-s2)}
+html[data-theme="claude"] .apm-item .t{font-size:12.5px}
+html[data-theme="claude"] .apm-item .s{font-size:11px;color:var(--cl-ink-4);line-height:1.5}
+
+html[data-theme="claude"] .sidebar-footer{
+  border-top:1px solid var(--cl-border-1);
+  border-radius:var(--radius-md);
+  padding:var(--cl-s3) var(--cl-s2);
+  margin-top:var(--cl-s2);
+}
+html[data-theme="claude"] .sidebar-footer:hover{background:var(--cl-wash)}
+html[data-theme="claude"] .avatar{border-radius:50%;filter:saturate(.92)}
+html[data-theme="claude"] .username{font-size:12.5px;font-weight:600;letter-spacing:.005em}
+html[data-theme="claude"] .user-status{font-size:11px;color:var(--cl-ink-4)}
+
+/* =============================================================================
+   5 · 顶栏
+   ============================================================================= */
+html[data-theme="claude"] .top-bar{
+  height:54px;
+  padding:0 var(--cl-s4);
+  background:var(--cl-canvas);
+  border-bottom:1px solid var(--cl-border-1);
+}
+html[data-theme="claude"] .top-bar button{
+  color:var(--cl-ink-2);
+  border-radius:var(--radius-sm);
+  padding:6px;
+  transition:background-color .12s ease,color .12s ease;
+}
+html[data-theme="claude"] .top-bar button:hover{background:var(--cl-wash);color:var(--cl-ink)}
+html[data-theme="claude"] .top-bar button.active{background:var(--cl-accent-wash);color:var(--cl-accent)}
+html[data-theme="claude"] .top-title{
+  font-size:12.5px;
+  font-weight:500;
+  letter-spacing:.02em;
+  color:var(--cl-ink-2);
+}
+
+/* =============================================================================
+   6 · 消息流与正文排版
+   ============================================================================= */
+html[data-theme="claude"] .chat-history{padding:var(--cl-s6) 40px var(--cl-s5)}
+html[data-theme="claude"] .chat-inner{gap:26px}
+html[data-theme="claude"] [data-density="compact"] .chat-history{padding:var(--cl-s4) 28px}
+html[data-theme="claude"] [data-density="compact"] .chat-inner{gap:14px}
+
+html[data-theme="claude"] .msg-wrapper{max-width:100%}
+html[data-theme="claude"] .msg{
+  padding:0;
+  border-radius:0;
+  font-family:var(--cl-sans);
+  font-size:1rem;
+  line-height:1.75;
+  letter-spacing:.006em;
+  color:var(--cl-ink);
+  background:transparent;
+}
+html[data-theme="claude"] .msg.user-msg{
+  max-width:78%;
+  padding:10px var(--cl-s4);
+  background:var(--cl-bubble);
+  color:var(--cl-ink);
+  border:1px solid var(--cl-border-1);
+  border-radius:var(--radius-lg);
+  border-bottom-right-radius:var(--radius-sm);
+  line-height:1.65;
+  white-space:pre-wrap;
+}
+html[data-theme="claude"] .msg.ai-msg{
+  background:transparent;
+  border:1px solid transparent;
+  border-radius:0;
+  padding:0;
+  width:100%;
+}
+html[data-theme="claude"] .msg.ai-msg.error{
+  border:1px solid var(--cl-danger);
+  background:rgba(224,122,106,.06);
+  border-radius:var(--radius-md);
+  padding:var(--cl-s3) var(--cl-s4);
+}
+html[data-theme="claude"] [data-density="compact"] .msg.user-msg{padding:8px var(--cl-s3)}
+
+html[data-theme="claude"] .msg p{margin:0 0 .85em}
+html[data-theme="claude"] .msg p:last-child{margin-bottom:0}
+html[data-theme="claude"] .msg ul,
+html[data-theme="claude"] .msg ol{padding-left:1.35em;margin:.6em 0}
+html[data-theme="claude"] .msg li{margin:.28em 0}
+html[data-theme="claude"] .msg li::marker{color:var(--cl-ink-3)}
+html[data-theme="claude"] .msg hr{border:none;border-top:1px solid var(--cl-border-1);margin:1.4em 0}
+
+/* 标题：衬线，短行高，收一点字距 */
+html[data-theme="claude"] .msg h1,
+html[data-theme="claude"] .msg h2,
+html[data-theme="claude"] .msg h3,
+html[data-theme="claude"] .msg h4{
+  font-family:var(--cl-serif);
+  font-weight:600;
+  line-height:1.3;
+  letter-spacing:-.005em;
+  color:var(--cl-ink);
+}
+html[data-theme="claude"] .msg h1{font-size:1.5rem;margin:1.5em 0 .5em}
+html[data-theme="claude"] .msg h2{font-size:1.28rem;margin:1.45em 0 .45em}
+html[data-theme="claude"] .msg h3{font-size:1.12rem;margin:1.35em 0 .4em}
+html[data-theme="claude"] .msg h4{font-size:1rem;margin:1.2em 0 .35em;letter-spacing:.005em}
+html[data-theme="claude"] .msg h1:first-child,
+html[data-theme="claude"] .msg h2:first-child,
+html[data-theme="claude"] .msg h3:first-child{margin-top:0}
+
+/* 引用是容器不是链接：中性竖条 + 中性洗色，内里的行内代码/链接保持自己的材质 */
+html[data-theme="claude"] .msg blockquote{
+  border-left:2px solid var(--cl-border-3);
+  background:var(--cl-wash);
+  color:var(--cl-ink-2);
+  border-radius:0 var(--radius-sm) var(--radius-sm) 0;
+  padding:var(--cl-s2) var(--cl-s4);
+  margin:1em 0;
+}
+html[data-theme="claude"] .msg blockquote p{margin:.25em 0}
+
+html[data-theme="claude"] .msg a{color:var(--cl-link);text-decoration:underline;text-decoration-color:var(--cl-link);text-underline-offset:2px;text-decoration-thickness:1px}
+html[data-theme="claude"] .msg a:hover{color:var(--cl-link-hover);text-decoration-color:var(--cl-link-hover)}
+html[data-theme="claude"] .msg img{border-radius:var(--radius-sm);border:1px solid var(--cl-border-1)}
+html[data-theme="claude"] .msg mark{background:var(--cl-accent-wash);color:var(--cl-ink);border-radius:2px;padding:0 3px}
+html[data-theme="claude"] .msg strong{font-weight:650;color:var(--cl-ink)}
+
+html[data-theme="claude"] .msg-time{font-family:var(--cl-mono);font-size:10.5px;letter-spacing:.04em;color:var(--cl-ink-4);margin-top:6px}
+html[data-theme="claude"] .bm-tag{font-size:10px;color:var(--cl-warn);letter-spacing:.02em}
+html[data-theme="claude"] .kbd{
+  font-family:var(--cl-mono);
+  font-size:10.5px;
+  background:var(--cl-wash);
+  border:1px solid var(--cl-border-1);
+  border-radius:var(--radius-sm);
+  color:var(--cl-ink-2);
+}
+html[data-theme="claude"] .att-chip{border-radius:var(--radius-md);border:1px solid var(--cl-border-2)}
+html[data-theme="claude"] .msg-media .m-item{background:var(--cl-wash);border:1px solid var(--cl-border-1);border-radius:var(--radius-md)}
+html[data-theme="claude"] .msg-media .m-bar button{border-radius:var(--radius-sm)}
+
+/* 消息操作条：图标按钮，平时不可见（沿用千问的 hover 逻辑） */
+html[data-theme="claude"] .msg-actions{gap:var(--cl-s1);margin-top:var(--cl-s2)}
+html[data-theme="claude"] .msg-actions button{
+  min-width:26px;height:26px;
+  border-radius:var(--radius-sm);
+  color:var(--cl-ink-4);
+  font-size:11px;
+  padding:0 6px;
+  transition:background-color .12s ease,color .12s ease;
+}
+html[data-theme="claude"] .msg-actions button:hover{background:var(--cl-wash);color:var(--cl-ink)}
+html[data-theme="claude"] .msg-actions button.active{color:var(--cl-accent)}
+
+/* =============================================================================
+   7 · 代码与表格
+   ============================================================================= */
+html[data-theme="claude"] .msg code:not(.hljs){
+  font-family:var(--cl-mono);
+  font-size:.86em;
+  line-height:1.2;
+  background:var(--cl-code-inline-bg);
+  color:var(--cl-code-ink);
+  border:1px solid var(--cl-border-1);
+  border-radius:var(--radius-sm);
+  padding:1px 5px;
+}
+html[data-theme="claude"] .msg pre{margin:1em 0}
+html[data-theme="claude"] .msg pre code{font-family:var(--cl-mono);font-size:.86rem;line-height:1.65;background:transparent;border:none;padding:0}
+
+html[data-theme="claude"] .code-block{
+  background:var(--cl-raise-1);
+  border:1px solid var(--cl-border-1);
+  border-radius:var(--radius-md);
+  margin:1em 0;
+  overflow:hidden;
+}
+html[data-theme="claude"] .code-header{
+  background:var(--cl-raise-2);
+  border-bottom:1px solid var(--cl-border-1);
+  padding:6px var(--cl-s3);
+  color:var(--cl-ink-3);
+}
+html[data-theme="claude"] .code-header span{
+  font-family:var(--cl-mono);
+  font-size:10px;
+  font-weight:500;
+  letter-spacing:.10em;
+  text-transform:uppercase;
+  color:var(--cl-ink-3);
+}
+html[data-theme="claude"] .code-block pre{padding:var(--cl-s3) var(--cl-s4);margin:0}
+html[data-theme="claude"] .code-block code{font-family:var(--cl-mono);font-size:.84rem;line-height:1.65}
+html[data-theme="claude"] .code-actions button{
+  font-family:var(--cl-mono);
+  font-size:10.5px;
+  letter-spacing:.04em;
+  color:var(--cl-ink-3);
+  border-radius:var(--radius-sm);
+  padding:2px 6px;
+}
+html[data-theme="claude"] .code-actions button:hover{color:var(--cl-ink);background:var(--cl-wash)}
+/* 站点自带的 highlight.js 主题会给 code.hljs 铺一层冷灰底，压掉它保住暖材质 */
+html[data-theme="claude"] .msg .hljs{background:transparent;color:var(--cl-code-body)}
+
+html[data-theme="claude"] .md-table-wrap,
+html[data-theme="claude"] table{
+  border:1px solid var(--cl-border-1);
+  border-radius:var(--radius-sm);
+  border-collapse:collapse;
+}
+html[data-theme="claude"] .md-table-wrap{margin:1em 0;overflow-x:auto}
+html[data-theme="claude"] .msg table{font-size:.9rem;line-height:1.55;border:none}
+html[data-theme="claude"] .msg th,
+html[data-theme="claude"] .msg td{border:1px solid var(--cl-border-1);padding:7px var(--cl-s3);text-align:left}
+html[data-theme="claude"] .msg th{
+  background:var(--cl-table-head);
+  font-weight:600;
+  font-size:.86rem;
+  letter-spacing:.01em;
+  color:var(--cl-ink);
+}
+html[data-theme="claude"] .msg tbody tr:nth-child(even){background:var(--cl-wash)}
+
+/* =============================================================================
+   8 · 思考块与工具卡
+   ============================================================================= */
+html[data-theme="claude"] .thinking{
+  background:var(--cl-wash);
+  border:1px solid var(--cl-border-1);
+  border-radius:var(--radius-md);
+  padding:var(--cl-s2) var(--cl-s3);
+  margin-bottom:var(--cl-s3);
+  font-size:12.5px;
+  line-height:1.75;
+  color:var(--cl-ink-2);
+  white-space:pre-wrap;
+}
+html[data-theme="claude"] .thinking:hover{background:var(--cl-wash-strong)}
+html[data-theme="claude"] .thinking .think-toggle{
+  font-family:var(--cl-mono);
+  font-size:10.5px;
+  font-weight:500;
+  letter-spacing:.06em;
+  color:var(--cl-ink-4);
+  margin-bottom:2px;
+}
+html[data-theme="claude"] .thinking .think-toggle::before{border-left-color:var(--cl-ink-4)}
+html[data-theme="claude"] [data-density="compact"] .thinking{padding:6px var(--cl-s3)}
+/* 同理：.thinking.collapsed 的紧凑内边距会被 .thinking 的基础规则压掉 */
+html[data-theme="claude"] .thinking.collapsed{padding:6px var(--cl-s3)}
+
+html[data-theme="claude"] .tool-card{
+  background:transparent;
+  border:1px solid var(--cl-border-1);
+  border-radius:var(--radius-md);
+  margin:var(--cl-s2) 0;
+}
+html[data-theme="claude"] .tool-card-hd{
+  background:var(--cl-wash);
+  border-bottom:1px solid var(--cl-border-1);
+  padding:6px var(--cl-s3);
+  font-family:var(--cl-mono);
+  font-size:11px;
+  letter-spacing:.03em;
+  color:var(--cl-ink-3);
+}
+html[data-theme="claude"] .tool-card-hd .st{font-family:var(--cl-mono);font-size:10px;letter-spacing:.06em;border-radius:var(--radius-sm)}
+html[data-theme="claude"] .tool-card-hd .st.ok{background:rgba(140,191,150,.14);color:var(--cl-success)}
+html[data-theme="claude"] .tool-card-hd .st.err{background:rgba(224,122,106,.14);color:var(--cl-danger)}
+html[data-theme="claude"] .tool-card-hd .st.deny{background:rgba(226,164,95,.14);color:var(--cl-warn)}
+html[data-theme="claude"] .tool-card pre{
+  font-family:var(--cl-mono);
+  font-size:11.5px;
+  line-height:1.6;
+  color:var(--cl-ink-2);
+  padding:var(--cl-s2) var(--cl-s3);
+}
+html[data-theme="claude"] .cmd-box{
+  font-family:var(--cl-mono);
+  font-size:11.5px;
+  line-height:1.6;
+  background:var(--cl-wash);
+  border:1px solid var(--cl-border-1);
+  border-radius:var(--radius-sm);
+  color:var(--cl-code-body);
+}
+html[data-theme="claude"] .cmd-purpose{color:var(--cl-ink-3);font-size:12px}
+html[data-theme="claude"] .cmd-deny{
+  color:var(--cl-danger);
+  background:rgba(224,122,106,.08);
+  border:1px solid rgba(224,122,106,.32);
+  border-radius:var(--radius-sm);
+  font-size:12px;
+  line-height:1.6;
+}
+html[data-theme="claude"] .cmd-warn{color:var(--cl-warn);font-size:11.5px}
+
+/* =============================================================================
+   9 · 输入区
+   ============================================================================= */
+html[data-theme="claude"] .input-area{
+  padding:0 40px var(--cl-s5);
+  background:linear-gradient(to bottom,transparent,var(--cl-canvas) 30%);
+}
+html[data-theme="claude"] .input-box{
+  background:var(--cl-raise-1);
+  border:1px solid var(--cl-border-2);
+  border-radius:var(--radius-lg);
+  padding:10px var(--cl-s3) var(--cl-s2);
+  box-shadow:var(--cl-shadow);
+  backdrop-filter:none;
+  transition:border-color .12s ease,box-shadow .12s ease;
+}
+html[data-theme="claude"] .input-box:focus-within{
+  border-color:var(--cl-border-3);
+  box-shadow:var(--cl-shadow),0 0 0 1px var(--cl-focus-halo);
+}
+html[data-theme="claude"] .input-toolbar{
+  border-bottom:1px solid var(--cl-border-1);
+  padding-bottom:6px;
+  margin-bottom:6px;
+}
+html[data-theme="claude"] .input-toolbar button{
+  color:var(--cl-ink-3);
+  border-radius:var(--radius-sm);
+  font-size:11.5px;
+  letter-spacing:.02em;
+  padding:4px 8px;
+  transition:background-color .12s ease,color .12s ease;
+}
+html[data-theme="claude"] .input-toolbar button:hover{background:var(--cl-wash);color:var(--cl-ink)}
+html[data-theme="claude"] .input-toolbar button.on{background:var(--cl-accent-wash);color:var(--cl-accent)}
+html[data-theme="claude"] .input-row{gap:var(--cl-s2)}
+html[data-theme="claude"] .input-row textarea{
+  font-family:var(--cl-sans);
+  font-size:1rem;
+  line-height:1.62;
+  color:var(--cl-ink);
+  padding:8px 2px;
+}
+html[data-theme="claude"] .input-row textarea::placeholder{color:var(--cl-ink-4)}
+html[data-theme="claude"] .send-btn{
+  width:34px;height:34px;
+  border-radius:50%;
+  background:var(--cl-accent);
+  color:#fff;
+  transition:background-color .12s ease,transform .12s ease,opacity .12s ease;
+}
+html[data-theme="claude"] .send-btn:hover:not(:disabled){background:var(--cl-accent-hover);filter:none}
+html[data-theme="claude"] .send-btn:active{transform:scale(.94)}
+html[data-theme="claude"] .send-btn:disabled{background:var(--cl-wash-strong);color:var(--cl-ink-4);opacity:1}
+html[data-theme="claude"] .send-btn.stop{background:var(--cl-danger)}
+html[data-theme="claude"] .input-meta{
+  font-family:var(--cl-mono);
+  font-size:10.5px;
+  letter-spacing:.03em;
+  color:var(--cl-ink-4);
+  padding-top:var(--cl-s1);
+}
+html[data-theme="claude"] .progress-line{background:var(--cl-wash);border-radius:2px}
+html[data-theme="claude"] .progress-line .bar{background:var(--cl-accent);border-radius:2px}
+html[data-theme="claude"] .stream-caret{background:var(--cl-accent);width:7px;height:15px;border-radius:1px}
+html[data-theme="claude"] .mode-banner{
+  background:var(--cl-accent-wash);
+  color:var(--cl-accent);
+  border-radius:var(--radius-sm);
+  font-size:11.5px;
+  letter-spacing:.02em;
+  padding:5px var(--cl-s2);
+}
+html[data-theme="claude"] .slash-menu{
+  background:var(--cl-popover);
+  backdrop-filter:blur(16px) saturate(1.4);
+  border:1px solid var(--cl-border-2);
+  border-radius:var(--radius-md);
+  box-shadow:var(--cl-shadow-pop);
+  padding:var(--cl-s1);
+}
+html[data-theme="claude"] .slash-item{border-radius:var(--radius-sm);padding:7px var(--cl-s2);font-size:12.5px}
+html[data-theme="claude"] .slash-item:hover,
+html[data-theme="claude"] .slash-item.sel{background:var(--cl-wash)}
+html[data-theme="claude"] .slash-item .cmd{font-family:var(--cl-mono);font-size:11.5px;color:var(--cl-accent)}
+html[data-theme="claude"] .slash-item .desc{font-size:11.5px;color:var(--cl-ink-3)}
+
+/* =============================================================================
+   10 · 弹窗与设置
+   ============================================================================= */
+html[data-theme="claude"] .modal{background:rgba(20,20,19,.62);backdrop-filter:blur(6px)}
+html[data-theme="claude"] .modal-content{
+  background:var(--cl-overlay);
+  border:1px solid var(--cl-border-2);
+  border-radius:12px;
+  padding:var(--cl-s5);
+  box-shadow:var(--cl-shadow-pop);
+}
+html[data-theme="claude"] .modal-content h3{
+  font-family:var(--cl-serif);
+  font-size:18px;
+  font-weight:600;
+  letter-spacing:-.005em;
+  text-align:left;
+  color:var(--cl-ink);
+  padding-bottom:var(--cl-s3);
+  margin-bottom:var(--cl-s2);
+  border-bottom:1px solid var(--cl-border-1);
+}
+html[data-theme="claude"] .modal-close{
+  color:var(--cl-ink-3);
+  border-radius:var(--radius-sm);
+  font-size:15px;
+  padding:3px 7px;
+}
+html[data-theme="claude"] .modal-close:hover{background:var(--cl-wash);color:var(--cl-ink)}
+html[data-theme="claude"] .modal-content label{
+  display:block;
+  margin:var(--cl-s3) 0 5px;
+  color:var(--cl-ink-2);
+  font-size:12.5px;
+  font-weight:500;
+  letter-spacing:.01em;
+}
+html[data-theme="claude"] .modal-content input[type=text],
+html[data-theme="claude"] .modal-content input[type=number],
+html[data-theme="claude"] .modal-content input[type=password],
+html[data-theme="claude"] .modal-content textarea,
+html[data-theme="claude"] .modal-content select{
+  background:var(--cl-raise-1);
+  border:1px solid var(--cl-border-1);
+  border-radius:var(--radius-sm);
+  color:var(--cl-ink);
+  font-size:12.5px;
+  padding:8px 10px;
+  transition:border-color .12s ease,box-shadow .12s ease;
+}
+html[data-theme="claude"] .modal-content input:focus,
+html[data-theme="claude"] .modal-content textarea:focus,
+html[data-theme="claude"] .modal-content select:focus{
+  border-color:var(--cl-border-3);
+  box-shadow:0 0 0 1px var(--cl-focus-halo) inset;
+  outline:none;
+}
+html[data-theme="claude"] .settings-tabs{
+  border-bottom:1px solid var(--cl-border-1);
+  padding-bottom:var(--cl-s2);
+  margin-bottom:var(--cl-s4);
+  gap:2px;
+}
+html[data-theme="claude"] .settings-tabs button{
+  border-radius:var(--radius-sm);
+  font-size:12.5px;
+  color:var(--cl-ink-3);
+  padding:6px var(--cl-s2);
+  transition:background-color .12s ease,color .12s ease;
+}
+html[data-theme="claude"] .settings-tabs button:hover{background:var(--cl-wash);color:var(--cl-ink)}
+html[data-theme="claude"] .settings-tabs button.active{
+  background:var(--cl-accent-wash);
+  color:var(--cl-accent);
+  font-weight:600;
+}
+html[data-theme="claude"] .range-row .val{font-family:var(--cl-mono);font-size:11.5px;color:var(--cl-accent)}
+html[data-theme="claude"] .switch-row{border-bottom:1px solid var(--cl-border-1);padding:var(--cl-s2) 0}
+html[data-theme="claude"] .switch-row .lbl{font-size:12.5px;color:var(--cl-ink)}
+html[data-theme="claude"] .switch-row .sub{font-size:11px;line-height:1.55;color:var(--cl-ink-4)}
+html[data-theme="claude"] .toggle{width:36px;height:20px;border-radius:99px;background:var(--cl-wash-strong)}
+html[data-theme="claude"] .toggle.on{background:var(--cl-accent)}
+html[data-theme="claude"] .toggle::after{width:16px;height:16px;left:2px;background:var(--cl-ink)}
+html[data-theme="claude"] .toggle.on::after{left:18px;background:#fff}
+html[data-theme="claude"] .swatch{border-radius:var(--radius-sm);border-width:1px;border-color:var(--cl-border-2)}
+html[data-theme="claude"] .swatch.sel{border-color:var(--cl-ink);box-shadow:0 0 0 2px var(--cl-accent)}
+html[data-theme="claude"] .modal-actions button{
+  border-radius:var(--radius-sm);
+  font-size:12.5px;
+  font-weight:500;
+  letter-spacing:.02em;
+  padding:9px var(--cl-s4);
+}
+html[data-theme="claude"] .modal-actions button.cancel{background:var(--cl-wash);color:var(--cl-ink-2);border:1px solid var(--cl-border-1)}
+html[data-theme="claude"] .modal-actions button.save{background:var(--cl-accent);color:#fff}
+html[data-theme="claude"] .modal-actions button.save:hover{background:var(--cl-accent-hover);filter:none}
+html[data-theme="claude"] .modal-actions button.danger{background:var(--cl-danger);color:#fff}
+html[data-theme="claude"] .hint-box{
+  background:var(--cl-wash);
+  border:1px solid var(--cl-border-1);
+  border-left:2px solid var(--cl-accent);
+  border-radius:var(--radius-sm);
+  color:var(--cl-ink-2);
+  font-size:11.5px;
+  line-height:1.7;
+}
+html[data-theme="claude"] .edit-area{
+  background:var(--cl-raise-1);
+  border:1px solid var(--cl-border-2);
+  border-radius:var(--radius-sm);
+  font-size:.95rem;
+  line-height:1.65;
+}
+html[data-theme="claude"] .edit-btns .ok{background:var(--cl-accent);color:#fff}
+html[data-theme="claude"] .edit-btns .no{background:var(--cl-wash);color:var(--cl-ink-2)}
+html[data-theme="claude"] .prompt-item{
+  background:var(--cl-wash);
+  border:1px solid var(--cl-border-1);
+  border-radius:var(--radius-md);
+}
+html[data-theme="claude"] .prompt-item:hover{border-color:var(--cl-border-3)}
+html[data-theme="claude"] .prompt-item h4{font-size:12.5px;font-weight:600;color:var(--cl-ink)}
+html[data-theme="claude"] .prompt-item h4 .cat{font-family:var(--cl-mono);font-size:9.5px;letter-spacing:.06em;background:var(--cl-accent-wash);color:var(--cl-accent);border-radius:var(--radius-sm)}
+html[data-theme="claude"] .prompt-item p{font-size:11.5px;color:var(--cl-ink-3)}
+html[data-theme="claude"] .prompt-item .p-actions button{background:var(--cl-raise-2);color:var(--cl-ink-3)}
+html[data-theme="claude"] .stat-card{background:var(--cl-wash);border:1px solid var(--cl-border-1);border-radius:var(--radius-md)}
+html[data-theme="claude"] .stat-card .num{font-family:var(--cl-mono);font-size:19px;color:var(--cl-accent)}
+html[data-theme="claude"] .stat-card .lbl{font-size:10.5px;letter-spacing:.05em;color:var(--cl-ink-4)}
+html[data-theme="claude"] .stats-chart{background:var(--cl-wash);border:1px solid var(--cl-border-1);border-radius:var(--radius-md)}
+html[data-theme="claude"] .mem-item{background:var(--cl-wash);border:1px solid var(--cl-border-1);border-radius:var(--radius-sm);font-size:12.5px}
+html[data-theme="claude"] .mem-item .k{color:var(--cl-accent);font-weight:600}
+html[data-theme="claude"] .wf-editor,
+html[data-theme="claude"] .train-log{
+  font-family:var(--cl-mono);
+  font-size:11px;
+  line-height:1.6;
+  background:var(--cl-canvas);
+  color:var(--cl-success);
+  border:1px solid var(--cl-border-1);
+  border-radius:var(--radius-sm);
+}
+html[data-theme="claude"] .shortcut-row{border-bottom:1px solid var(--cl-border-1);font-size:12.5px}
+html[data-theme="claude"] .gen-stats{font-family:var(--cl-mono);font-size:10.5px;letter-spacing:.03em;color:var(--cl-ink-4)}
+
+/* =============================================================================
+   11 · 浮层：右键菜单 / 划选按钮 / 查找条 / 提示条 / 拖放遮罩
+   ============================================================================= */
+html[data-theme="claude"] .ctx-menu,
+html[data-theme="claude"] .sel-float,
+html[data-theme="claude"] .find-bar{
+  background:var(--cl-popover);
+  backdrop-filter:blur(16px) saturate(1.4);
+  border:1px solid var(--cl-border-2);
+  border-radius:var(--radius-md);
+  box-shadow:var(--cl-shadow-pop);
+  padding:var(--cl-s1);
+}
+html[data-theme="claude"] .ctx-menu button{border-radius:var(--radius-sm);font-size:12.5px;padding:6px var(--cl-s2);color:var(--cl-ink-2)}
+html[data-theme="claude"] .ctx-menu button:hover{background:var(--cl-wash);color:var(--cl-ink)}
+html[data-theme="claude"] .ctx-menu button.danger{color:var(--cl-danger)}
+html[data-theme="claude"] .ctx-menu hr{border-top:1px solid var(--cl-border-1);margin:var(--cl-s1) 0}
+html[data-theme="claude"] .sel-float button{border-radius:var(--radius-sm);font-size:12px;padding:5px 9px;color:var(--cl-ink)}
+html[data-theme="claude"] .sel-float button:hover{background:var(--cl-wash)}
+html[data-theme="claude"] .sel-float button+button{border-left:1px solid var(--cl-border-1)}
+html[data-theme="claude"] .find-bar input{
+  background:var(--cl-wash);
+  border:1px solid var(--cl-border-1);
+  border-radius:var(--radius-sm);
+  font-size:12.5px;
+  color:var(--cl-ink);
+}
+html[data-theme="claude"] .find-bar input:focus{border-color:var(--cl-border-3);box-shadow:0 0 0 1px var(--cl-focus-halo) inset}
+html[data-theme="claude"] .find-bar .count{font-family:var(--cl-mono);font-size:10.5px;color:var(--cl-ink-4)}
+html[data-theme="claude"] .find-bar button{border-radius:var(--radius-sm);color:var(--cl-ink-3)}
+html[data-theme="claude"] .find-bar button:hover{background:var(--cl-wash);color:var(--cl-ink)}
+
+html[data-theme="claude"] .toast{
+  background:var(--cl-popover);
+  backdrop-filter:blur(16px) saturate(1.4);
+  border:1px solid var(--cl-border-2);
+  border-radius:var(--radius-sm);
+  box-shadow:var(--cl-shadow-pop);
+  font-size:12.5px;
+  color:var(--cl-ink);
+  padding:9px var(--cl-s4);
+}
+html[data-theme="claude"] .toast.success{border-left:2px solid var(--cl-success)}
+html[data-theme="claude"] .toast.error{border-left:2px solid var(--cl-danger)}
+html[data-theme="claude"] .toast.info{border-left:2px solid var(--cl-accent)}
+
+html[data-theme="claude"] .scroll-fab{
+  width:36px;height:36px;
+  background:var(--cl-raise-2);
+  border:1px solid var(--cl-border-2);
+  box-shadow:var(--cl-shadow);
+  color:var(--cl-ink-3);
+}
+html[data-theme="claude"] .scroll-fab:hover{color:var(--cl-accent);border-color:var(--cl-accent)}
+html[data-theme="claude"] .scroll-fab .cnt{background:var(--cl-accent);color:#fff;font-family:var(--cl-mono);font-size:9.5px;border-radius:99px}
+
+html[data-theme="claude"] .drop-mask{background:rgba(20,20,19,.66)}
+html[data-theme="claude"] .drop-mask .inner{
+  border:1px dashed var(--cl-accent);
+  border-radius:12px;
+  background:var(--cl-accent-wash);
+  color:var(--cl-accent);
+  font-size:15px;
+  padding:var(--cl-s6) 72px;
+}
+
+html[data-theme="claude"] .status-bar{
+  border-top:1px solid var(--cl-border-1);
+  font-size:11px;
+  letter-spacing:.02em;
+  color:var(--cl-ink-4);
+  padding:6px var(--cl-s4);
+  gap:var(--cl-s4);
+}
+html[data-theme="claude"] .status-bar button{
+  font-size:10.5px;
+  letter-spacing:.03em;
+  border:1px solid var(--cl-border-1);
+  border-radius:var(--radius-sm);
+  color:var(--cl-ink-3);
+  padding:2px 7px;
+}
+html[data-theme="claude"] .status-bar button:hover{background:var(--cl-wash);color:var(--cl-ink);border-color:var(--cl-border-2)}
+html[data-theme="claude"] .status-bar .dot{width:6px;height:6px}
+
+/* =============================================================================
+   12 · 首页（welcome + 快捷卡片）
+   ============================================================================= */
+html[data-theme="claude"] .welcome-wrap{min-height:56vh;padding:var(--cl-s5);gap:0}
+html[data-theme="claude"] .welcome-logo{width:60px;height:60px;margin-bottom:var(--cl-s4);opacity:.94}
+html[data-theme="claude"] .welcome-title{
+  font-family:var(--cl-serif);
+  font-size:clamp(26px,3.2vw,32px);
+  font-weight:600;
+  line-height:1.24;
+  letter-spacing:.005em;
+  color:var(--cl-ink);
+  margin:0 0 var(--cl-s2);
+}
+html[data-theme="claude"] .welcome-sub{
+  font-size:13.5px;
+  line-height:1.6;
+  letter-spacing:.03em;
+  color:var(--cl-ink-3);
+  margin:0 0 var(--cl-s6);
+}
+html[data-theme="claude"] .quick-grid{gap:var(--cl-s2);max-width:740px}
+html[data-theme="claude"] .quick-card{
+  background:var(--cl-raise-1);
+  border:1px solid var(--cl-border-1);
+  border-radius:var(--radius-md);
+  padding:var(--cl-s3) var(--cl-s3);
+  transition:border-color .12s ease,background-color .12s ease,transform .12s ease;
+}
+html[data-theme="claude"] .quick-card:hover{
+  border-color:var(--cl-border-3);
+  background:var(--cl-raise-2);
+  transform:translateY(-1px);
+  box-shadow:none;
+}
+html[data-theme="claude"] .quick-card h5{font-size:12.5px;font-weight:600;letter-spacing:.01em;color:var(--cl-ink);margin-bottom:3px}
+html[data-theme="claude"] .quick-card p{font-size:11.5px;color:var(--cl-ink-4)}
+
+/* =============================================================================
+   13 · 浅色专属：语法高亮转暖纸色
+   千问从 CDN 载入 atom-one-dark，浅色画布上会糊成一片冷灰，这里只换颜色不换结构。
+   ============================================================================= */
+html[data-theme="claude"][data-claude-palette="light"] .code-block{background:#fdfdfc}
+html[data-theme="claude"][data-claude-palette="light"] .code-header{background:#f7f6f2}
+html[data-theme="claude"][data-claude-palette="light"] .msg .hljs{background:transparent;color:#2a2724}
+html[data-theme="claude"][data-claude-palette="light"] .hljs-comment,
+html[data-theme="claude"][data-claude-palette="light"] .hljs-quote{color:#8f8a7e;font-style:italic}
+html[data-theme="claude"][data-claude-palette="light"] .hljs-keyword,
+html[data-theme="claude"][data-claude-palette="light"] .hljs-selector-tag,
+html[data-theme="claude"][data-claude-palette="light"] .hljs-literal,
+html[data-theme="claude"][data-claude-palette="light"] .hljs-doctag,
+html[data-theme="claude"][data-claude-palette="light"] .hljs-tag{color:#943333}
+html[data-theme="claude"][data-claude-palette="light"] .hljs-string,
+html[data-theme="claude"][data-claude-palette="light"] .hljs-regexp{color:#3d7550}
+html[data-theme="claude"][data-claude-palette="light"] .hljs-number,
+html[data-theme="claude"][data-claude-palette="light"] .hljs-symbol,
+html[data-theme="claude"][data-claude-palette="light"] .hljs-bullet{color:#a4621d}
+html[data-theme="claude"][data-claude-palette="light"] .hljs-title,
+html[data-theme="claude"][data-claude-palette="light"] .hljs-section,
+html[data-theme="claude"][data-claude-palette="light"] .hljs-attr,
+html[data-theme="claude"][data-claude-palette="light"] .hljs-attribute,
+html[data-theme="claude"][data-claude-palette="light"] .hljs-property,
+html[data-theme="claude"][data-claude-palette="light"] .hljs-name{color:#6d4b8a}
+html[data-theme="claude"][data-claude-palette="light"] .hljs-built_in,
+html[data-theme="claude"][data-claude-palette="light"] .hljs-type,
+html[data-theme="claude"][data-claude-palette="light"] .hljs-class .hljs-title{color:#8a5a2b}
+html[data-theme="claude"][data-claude-palette="light"] .hljs-meta,
+html[data-theme="claude"][data-claude-palette="light"] .hljs-params{color:#6e6a60}
+html[data-theme="claude"][data-claude-palette="light"] .hljs-deletion{color:#b3402f;background:rgba(179,64,47,.08)}
+html[data-theme="claude"][data-claude-palette="light"] .hljs-addition{color:#3d7550;background:rgba(61,117,80,.08)}
+html[data-theme="claude"][data-claude-palette="light"] .hljs-emphasis{font-style:italic}
+html[data-theme="claude"][data-claude-palette="light"] .hljs-strong{font-weight:600}

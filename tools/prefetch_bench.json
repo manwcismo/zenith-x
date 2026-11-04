@@ -1,0 +1,20 @@
+[
+  {
+    "prefetch": false,
+    "ready": 13.23
+  },
+  {
+    "prefetch": true,
+    "ready": 12.52,
+    "read_gb": 19.71
+  },
+  {
+    "prefetch": true,
+    "ready": 12.77,
+    "read_gb": 19.71
+  },
+  {
+    "prefetch": false,
+    "ready": 24.89
+  }
+]

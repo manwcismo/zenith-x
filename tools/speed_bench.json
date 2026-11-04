@@ -1,0 +1,20 @@
+[
+  {
+    "case": "baseline",
+    "ready": 8.59,
+    "prompt_n": 3732,
+    "prefill_tps": 129.9,
+    "gen_tps": 32.7,
+    "first_token_s": 28.73,
+    "wall": 30.67
+  },
+  {
+    "case": "no-repack",
+    "ready": 9.64,
+    "prompt_n": 3732,
+    "prefill_tps": 110.7,
+    "gen_tps": 31.5,
+    "first_token_s": 33.71,
+    "wall": 35.72
+  }
+]
