@@ -37637,29 +37637,42 @@ body.zx5.zx-calm .zx-mascot-rig{transform:none !important}
     fr.setAttribute('scrolling', 'no');
     fr.setAttribute('frameborder', '0');
     fr.setAttribute('title', 'AI 助手形象');
-    fr.src = '/vendor/mascot3d.html?w=' + wh[0] + '&h=' + wh[1] +
-             '&fov=30&pad=1.02&model=/models/mascot.glb';
-    stage.appendChild(fr);
-    box.insertBefore(stage, box.firstChild);
     S.stage = stage;
     S.frame = fr;
-    hide2d(box);
 
     // 轮询子页面自检（同源，直接读 __state）
-    try { if (S.timer) clearInterval(S.timer) } catch (e) {}
-    S.tries = 0;
-    S.timer = setInterval(function () {
-      S.tries++;
-      var st = null;
-      try { st = fr.contentWindow && fr.contentWindow.__state } catch (e) {}
-      var ok = !!(st && st.ready);
-      var bad = !!(st && st.failed) || S.tries > 75;   // 约 15s：4.4MB 本地取模型够用了
-      if (ok || bad) {
-        clearInterval(S.timer); S.timer = null;
-        if (ok) markReady();
-        else fail(st && st.failed ? st.failed : 'timeout');
-      }
-    }, 200);
+    function startPoll(f) {
+      try { if (S.timer) clearInterval(S.timer) } catch (e) {}
+      S.tries = 0;
+      S.timer = setInterval(function () {
+        S.tries++;
+        var st = null;
+        try { st = f.contentWindow && f.contentWindow.__state } catch (e) {}
+        var ok = !!(st && st.ready);
+        var bad = !!(st && st.failed) || S.tries > 75;   // 约 15s：4.4MB 本地取模型够用了
+        if (ok || bad) {
+          clearInterval(S.timer); S.timer = null;
+          if (ok) markReady();
+          else fail(st && st.failed ? st.failed : 'timeout');
+        }
+      }, 200);
+    }
+
+    // 启动后那一秒是主线程最挤的时候：3D 页要解析 three.js、建 GL 上下文、解码贴图，
+    // 和首页自己的启动脚本叠在一起就是一次 1 秒级的长任务（实测 iframe 内 1123 ms）。
+    // 先让 2D 立绘顶着，等主线程空下来再塞 iframe，把这段从启动路径上摘掉。
+    var start3d = function () {
+      if (S.stage !== stage || S.box !== box) return;   // 期间换过落点或已 teardown
+      hide2d(box);
+      fr.src = '/vendor/mascot3d.html?w=' + wh[0] + '&h=' + wh[1] +
+               '&fov=30&pad=1.02&model=/models/mascot.glb';
+      stage.appendChild(fr);
+      box.insertBefore(stage, box.firstChild);
+      startPoll(fr);
+    };
+    // 固定小延迟而不是 requestIdleCallback：窗口最小化/后台时 rIC 会被压到几秒后甚至不触发，
+    // 那样吉祥物会一直停在 2D。600ms 足够让首页启动脚本先跑完，又不会让人觉得"加载慢"。
+    setTimeout(start3d, 600);
 
     // 交互只绑一次（常驻位的宿主元素会复用）
     if (!box.__m3dBound) {
