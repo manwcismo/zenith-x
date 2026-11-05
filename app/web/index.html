@@ -6439,7 +6439,8 @@ function ckClock(){
   return p(d.getHours())+':'+p(d.getMinutes())+':'+p(d.getSeconds());
 }
 function ckEvent(kind,msg){
-  CK.feed.push({t:ckClock(),k:kind,m:String(msg||'').slice(0,110)});
+  CK.evSeq=(CK.evSeq||0)+1;          // 全局序号：环带左侧那列行号就是它，只会往上走
+  CK.feed.push({t:ckClock(),k:kind,m:String(msg||'').slice(0,110),s:CK.evSeq});
   if(CK.feed.length>80)CK.feed.shift();
   ckRenderFeed();
 }
@@ -7027,7 +7028,7 @@ function ckHaloInit(){
   // 按满分辨率分配会在 GPU 侧拖住 400~550ms（实测 px=60000 时启动零掉帧），
   // 驾驶舱真打开时再由 halo.full 补回满画质。
   var HALO_WARM_PX=60000;
-  fr.src=haloOrigin()+'/haloflux/native/index.html?ui=0&bgm=0&camera=1&scan=1&preset=MINE&v=19'
+  fr.src=haloOrigin()+'/haloflux/native/index.html?ui=0&bgm=0&camera=1&scan=1&preset=MINE&v=21'
         +'&px='+HALO_WARM_PX+'&v=5&paused=1'
         +'&tempo=0.4&ringSpeed=0.06&glow=0.5&beamGlow=0.8&camZoom=0.6';
   box.classList.add('halo-on');
@@ -7087,7 +7088,9 @@ function ckHaloFeed(){
       agents:nA,
       ctx:CK.ctxUsed||0,
       ctxmax:ctxMax,
-      ctxpct:(ctxMax>0)?Math.round((CK.ctxUsed||0)/ctxMax*100):null
+      ctxpct:(ctxMax>0)?Math.round((CK.ctxUsed||0)/ctxMax*100):null,
+      // 真实事件流：[时钟, 类型, 文本, 全局序号]
+      ev:CK.feed.slice(-12).map(function(e){return [e.t,e.k,e.m,e.s||0]})
     });
   }catch(e){}
 }
