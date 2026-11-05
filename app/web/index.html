@@ -7066,7 +7066,7 @@ function ckHaloInit(){
   // 按满分辨率分配会在 GPU 侧拖住 400~550ms（实测 px=60000 时启动零掉帧），
   // 驾驶舱真打开时再由 halo.full 补回满画质。
   var HALO_WARM_PX=60000;
-  fr.src=haloOrigin()+'/haloflux/native/index.html?ui=0&bgm=0&camera=1&scan=1&preset=MINE&v=37'
+  fr.src=haloOrigin()+'/haloflux/native/index.html?ui=0&bgm=0&camera=1&scan=1&preset=MINE&v=39'
         +'&px='+HALO_WARM_PX+'&v=5&paused=1'
         +'&tempo=0.4&ringSpeed=0.06&glow=0.5&beamGlow=0.8&camZoom=0.6';
   box.classList.add('halo-on');
@@ -7131,7 +7131,10 @@ function ckHaloFeed(){
       ev:CK.feed.slice(-12).map(function(e){return [e.t,e.k,e.m,e.s||0]}),
       // 原来 HUD 右列那两项：当前会话健康分、最差会话分
       score:(function(){ try{ var c=curSession(); return (c&&window.shScoreOf)?window.shScoreOf(c).sc:null }catch(e){ return null } })(),
-      worst:(function(){ try{ var w=ckWorstSession(); return w?w.sc:null }catch(e){ return null } })()
+      worst:(function(){ try{ var w=ckWorstSession(); return w?w.sc:null }catch(e){ return null } })(),
+      // 最近一次生成：tok / 用时 / 速度 / 首字 —— 钉住卡上那一行
+      last:(function(){ var L=CK.lastGen; if(!L)return null;
+        return {tok:L.tok,ms:L.ms,tps:L.tps,ttfb:L.ttfb}; })()
     });
   }catch(e){}
 }
@@ -12704,6 +12707,10 @@ async function sendMessage(forcedText){
         speed:decSecs>0.2?+(streamed/decSecs).toFixed(1):0,
         firstDelay:g.firstDelay!=null?+(g.firstDelay/1000).toFixed(1):null,
         duration:+secs.toFixed(1)};
+      // 环上的"最近一次"读数：秒 -> 毫秒给卡片用（首字保留毫秒精度）
+      CK.lastGen={tok:g.tokens,ms:Math.round(secs*1000),
+        tps:finalMsg.genInfo.speed||null,
+        ttfb:(g.firstDelay!=null?Math.round(g.firstDelay):null)};
       stats.tokens=(stats.tokens||0)+g.tokens;bumpStats('generations');
       LS.set('zx_stats',stats);saveSessions();
       // 只有当前正显示这个会话时才动 DOM，否则等切回来由 renderCurrentSession 补上

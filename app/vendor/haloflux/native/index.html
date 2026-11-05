@@ -1481,13 +1481,6 @@ function pinVal(m, d) {
 /* 钉住的详情卡：把这块面板背后的读数摊开 —— 主指标大字、最近 60 秒曲线、
    族里其余读数、以及最近发生的事件。面板地纹不搬过来：那是装饰，放大之后
    只占地方，看不出任何东西。 */
-const PINFO = {
-  SYSTEM:  { sub: '\u7cfb\u7edf',       k: 'cpu',     u: '%' },
-  GPU:     { sub: '\u663e\u5361',       k: 'vrampct', u: '%' },
-  CONTEXT: { sub: '\u4e0a\u4e0b\u6587', k: 'ctxpct',  u: '%' },
-  AGENTS:  { sub: '\u667a\u80fd\u4f53', k: 'agents',  u: '' },
-  INFER:   { sub: '\u63a8\u7406',       k: 'tps',     u: ' tok/s' }
-};
 const PEVC = { ok: 'rgba(150,240,190,.95)', err: 'rgba(255,120,140,.95)', tool: 'rgba(196,184,246,.95)', sys: 'rgba(168,180,198,.92)' };
 function pinDec(rows, k) { for (const m of rows) if (m[1] === k) return m[2]; return 0; }
 function pinNum(v, dec) {
@@ -1532,82 +1525,148 @@ function pinSpark(x, y, w, h, key) {
   S.fillText('max ' + pinNum(mx, 0), x + w, y + h + 3);
   S.textAlign = 'left';
 }
+/* 卡片里的历史统计：ZXHIS 只经 window.__zxHist 取（注入段是闭包，拿不到里面的函数） */
+function pinHist(key) { return (window.__zxHist ? window.__zxHist(key) : null) || []; }
+function pinStat(key, how, cur) {
+  if (!how) return (cur == null || !isFinite(cur)) ? null : cur;
+  const H = pinHist(key);
+  let sum = 0, n = 0, mx = -Infinity, mn = Infinity;
+  for (let i = 0; i < H.length; i++) {
+    const v = Number(H[i]);
+    if (!isFinite(v)) continue;
+    sum += v; n++;
+    if (v > mx) mx = v;
+    if (v < mn) mn = v;
+  }
+  if (!n) return null;
+  return how === 'avg' ? sum / n : (how === 'max' ? mx : mn);
+}
+/* 一根柱一秒：60 秒的走势，比折线更适合看"有没有在跑" */
+function pinBars(x, y, w, h, key, bw) {
+  const H = pinHist(key);
+  const n = Math.max(6, Math.floor(w / (bw + 2))), sp = w / n;
+  S.fillStyle = 'rgba(120,132,150,.16)'; S.fillRect(x, y + h, w, 1);
+  let mx = 0;
+  const vals = [], fill = Math.min(n, H.length), off = n - fill;
+  for (let i = 0; i < n; i++) {
+    const v = (i >= off) ? Number(H[H.length - fill + (i - off)]) : 0;
+    const vv = isFinite(v) ? Math.max(0, v) : 0;
+    vals.push(vv);
+    if (vv > mx) mx = vv;
+  }
+  for (let i = 0; i < n; i++) {
+    const bh = mx > 0 ? Math.max(1, (vals[i] / mx) * (h - 2)) : 1;
+    S.fillStyle = (mx > 0 && vals[i] > 0) ? 'rgba(150,205,255,.8)' : 'rgba(120,132,150,.26)';
+    S.fillRect(x + i * sp, y + h - bh, Math.max(1, bw), bh);
+  }
+  return mx;
+}
+/* 钉住某块面板：卡片摊开的就是这一块自己的指标 —— 当前值、60 秒曲线、
+   四个口径（当前/均值/最大/最小）、token 用量、最近一次请求、最近的工具调用。
+   以前卡片按"族"取数，同族十块面板点开长得一模一样。 */
 function drawPinCard() {
   if (!pinned) return;
-  const fam = window.__zxFamAt ? window.__zxFamAt(pinned.a) : null;
+  if (!pinned.__zx && !pinned.__tried) { pinned.__tried = 1; try { renderSlot(pinned); } catch (e) {} }
+  const zx = pinned.__zx || null;
   const d = window.__zxData ? window.__zxData() : null;
-  const rows = fam ? fam.m : [];
-  const meta = (fam && PINFO[fam.t]) || { sub: '', k: rows.length ? rows[0][1] : null, u: '' };
-  const evs = (d && d.ev && d.ev.length) ? d.ev.slice(-3).reverse() : [];
+  const key = zx ? zx.key : 'cpu', dec = zx ? zx.dec : 0, isPct = !!(zx && zx.pct);
+  const title = zx ? zx.t : 'PANEL', statLbl = zx ? zx.statLabel : '';
+  const cur = d ? d[key] : null;
+  const evAll = (d && d.ev && d.ev.length) ? d.ev : [];
+  const tools = evAll.filter(function (e) { return String(e[1]) === 'tool'; }).slice(-2).reverse();
+  const evs = (tools.length ? tools : evAll.slice(-3).reverse());
+  const last = (d && d.last) || null;
+  const withEv = evs.length > 0;
 
-  const w = Math.min(366, Math.max(286, W * 0.32)), pad = 13, rh = 21;
-  const bigH = 30, spH = 32, evH = evs.length ? 15 + evs.length * 13 : 0;
-  const h = pad * 2 + 16 + bigH + spH + 12 + rows.length * rh + (evH ? 10 + evH : 0);
+  const w = Math.min(366, Math.max(292, W * 0.32)), pad = 13, rh = 19;
+  const bigH = 30, spH = 30, rowH = 4 * rh, tokH = 27;
+  let h = pad * 2 + 16 + bigH + spH + 6 + rowH + 9 + tokH + (last ? 16 : 0);
+  if (withEv) h += 12 + 14 + evs.length * 13;
+  if (h > H - 20) h = H - 20;
   const x = W - w - 22, y = Math.max(12, Math.min(H - h - 12, (H - h) * 0.5));
   S.save();
   S.setTransform(DPR, 0, 0, DPR, 0, 0);
   S.globalCompositeOperation = 'source-over'; S.globalAlpha = 1;
-  S.fillStyle = 'rgba(7,9,13,.90)'; S.fillRect(x, y, w, h);
-  S.strokeStyle = 'rgba(150,205,255,.40)'; S.lineWidth = 1; S.strokeRect(x + .5, y + .5, w - 1, h - 1);
+  S.fillStyle = 'rgba(7,9,13,.92)'; S.fillRect(x, y, w, h);
+  S.strokeStyle = 'rgba(150,205,255,.42)'; S.lineWidth = 1; S.strokeRect(x + .5, y + .5, w - 1, h - 1);
   S.textBaseline = 'top'; S.textAlign = 'left';
 
-  /* 标题：族名 + 中文 + 关闭提示 */
+  /* 标题：这块面板的指标名 + 槽序号（整圈每块都不同）+ 关闭提示 */
   S.fillStyle = 'rgba(175,218,255,.95)'; S.font = '700 10px ' + FONT;
-  S.fillText(fam ? fam.t : 'PANEL', x + pad, y + pad);
-  const tw = S.measureText(fam ? fam.t : 'PANEL').width;
-  if (meta.sub) { S.fillStyle = 'rgba(150,160,178,.75)'; S.font = '500 9px ' + FONT; S.fillText(meta.sub, x + pad + tw + 7, y + pad + 1); }
+  S.fillText(title + (statLbl || ''), x + pad, y + pad);
+  const tw = S.measureText(title + (statLbl || '')).width;
+  if (zx) { S.fillStyle = 'rgba(150,160,178,.7)'; S.font = '500 8px ' + FONT; S.fillText('#' + (zx.idx + 1), x + pad + tw + 7, y + pad + 2); }
   S.fillStyle = 'rgba(140,152,170,.8)'; S.font = '500 8px ' + FONT; S.textAlign = 'right';
-  S.fillText('\u518d\u70b9\u53d6\u6d88', x + w - pad, y + pad + 2);
+  S.fillText('再点取消', x + w - pad, y + pad + 2);
   S.textAlign = 'left';
 
-  /* 主指标：这个族最该看的那个数 */
+  /* 主指标：这块面板此刻的读数 */
   let yy = y + pad + 18;
-  if (meta.k) {
-    const dec = pinDec(rows, meta.k), v = d ? d[meta.k] : null;
-    const lbl = (rows.find(m => m[1] === meta.k) || [meta.k])[0];
-    S.fillStyle = 'rgba(150,160,178,.85)'; S.font = '500 8px ' + FONT;
-    S.fillText(lbl, x + pad, yy + 6);
-    const idle = (v == null || !isFinite(v)) && meta.k === 'tps';
-    S.fillStyle = idle ? 'rgba(170,182,200,.9)' : 'rgba(232,241,252,.98)';
-    S.font = (idle ? '700 15px ' : '700 24px ') + FONT; S.textAlign = 'right';
-    S.fillText(idle ? '\u95f2\u7f6e' : (pinNum(v, dec) + meta.u), x + w - pad, yy - (idle ? -4 : 3));
-    S.textAlign = 'left';
-    if (PINPCT[meta.k] && v != null && isFinite(v)) {
-      const bw = w - pad * 2;
-      S.fillStyle = 'rgba(120,132,150,.22)'; S.fillRect(x + pad, yy + bigH - 3, bw, 2);
-      S.fillStyle = 'rgba(150,205,255,.9)'; S.fillRect(x + pad, yy + bigH - 3, bw * Math.min(1, Math.max(0, v / 100)), 2);
-    }
-    yy += bigH;
+  S.fillStyle = 'rgba(150,160,178,.85)'; S.font = '500 8px ' + FONT;
+  S.fillText('当前值', x + pad, yy + 6);
+  const idle = (cur == null || !isFinite(cur));
+  S.fillStyle = idle ? 'rgba(170,182,200,.9)' : 'rgba(232,241,252,.98)';
+  S.font = (idle ? '700 15px ' : '700 24px ') + FONT; S.textAlign = 'right';
+  S.fillText(idle ? '—' : (pinNum(cur, dec) + (isPct ? '%' : '')), x + w - pad, yy - (idle ? -4 : 3));
+  S.textAlign = 'left';
+  if (isPct && !idle) {
+    const bw = w - pad * 2;
+    S.fillStyle = 'rgba(120,132,150,.22)'; S.fillRect(x + pad, yy + bigH - 3, bw, 2);
+    S.fillStyle = 'rgba(150,205,255,.9)'; S.fillRect(x + pad, yy + bigH - 3, bw * Math.min(1, Math.max(0, cur / 100)), 2);
   }
+  yy += bigH;
 
   /* 最近 60 秒 */
-  if (meta.k) pinSpark(x + pad, yy + 4, w - pad * 2, spH - 8, meta.k);
-  yy += spH + 10;
+  pinSpark(x + pad, yy + 4, w - pad * 2, spH - 9, key);
+  yy += spH + 6;
 
-  /* 族里其余读数（主指标已在上面，这里不重复） */
-  for (const m of rows) {
-    if (m[1] === meta.k) continue;
-    S.fillStyle = 'rgba(150,160,178,.9)'; S.font = '500 9px ' + FONT;
-    S.fillText(m[0], x + pad, yy);
-    S.fillStyle = 'rgba(226,234,246,.96)'; S.font = '700 12px ' + FONT; S.textAlign = 'right';
-    S.fillText(pinVal(m, d), x + w - pad, yy - 2);
+  /* 四个口径：同一指标，不是四个随机数 */
+  const STATS = [['NOW', ''], ['AVG', 'avg'], ['MAX', 'max'], ['MIN', 'min']];
+  for (let i = 0; i < STATS.length; i++) {
+    const v = pinStat(key, STATS[i][1], cur);
+    S.fillStyle = 'rgba(150,160,178,.88)'; S.font = '500 9px ' + FONT;
+    S.fillText(STATS[i][0], x + pad, yy);
+    S.fillStyle = (v == null) ? 'rgba(150,160,178,.6)' : 'rgba(226,234,246,.96)';
+    S.font = '700 12px ' + FONT; S.textAlign = 'right';
+    S.fillText(v == null ? '—' : (pinNum(v, dec) + (isPct ? '%' : '')), x + w - pad, yy - 2);
     S.textAlign = 'left';
-    const v = d ? d[m[1]] : null;
-    if (PINPCT[m[1]] && v != null && isFinite(v)) {
-      const bx = x + pad, bw = w - pad * 2, by = yy + 14;
-      S.fillStyle = 'rgba(120,132,150,.22)'; S.fillRect(bx, by, bw, 1.5);
-      S.fillStyle = 'rgba(150,205,255,.85)'; S.fillRect(bx, by, bw * Math.min(1, Math.max(0, v / 100)), 1.5);
-    }
     yy += rh;
   }
 
-  /* 最近三条事件：这块面板所在的族刚才做了什么 */
-  if (evs.length) {
-    yy += 6;
+  /* tokens 用量：每根柱一秒 */
+  yy += 9;
+  S.fillStyle = 'rgba(120,132,150,.35)'; S.fillRect(x + pad, yy - 5, w - pad * 2, 1);
+  S.fillStyle = 'rgba(140,152,170,.7)'; S.font = '500 8px ' + FONT;
+  S.fillText('TOKENS · 60s', x + pad, yy);
+  const tmax = pinBars(x + pad, yy + 11, w - pad * 2, tokH - 14, 'tokens', 2);
+  S.fillStyle = 'rgba(150,160,178,.75)'; S.font = '500 7px ' + FONT; S.textAlign = 'right';
+  S.fillText(tmax > 0 ? ('max ' + pinNum(tmax, 0)) : '空闲', x + w - pad, yy);
+  S.textAlign = 'left';
+  yy += tokH + 2;
+
+  /* 最近一次请求：tok / 用时 / 速度 / 首字 */
+  if (last) {
+    S.fillStyle = 'rgba(120,132,150,.35)'; S.fillRect(x + pad, yy - 4, w - pad * 2, 1);
+    S.fillStyle = 'rgba(140,152,170,.7)'; S.font = '500 7px ' + FONT;
+    S.fillText('最近一次', x + pad, yy + 1);
+    const parts = [];
+    if (last.tok != null) parts.push(pinNum(last.tok, 0) + ' tok');
+    if (last.ms != null) parts.push((last.ms / 1000).toFixed(1) + 's');
+    if (last.tps != null) parts.push(pinNum(last.tps, 1) + ' tok/s');
+    if (last.ttfb != null) parts.push('首字 ' + pinNum(last.ttfb, 0) + 'ms');
+    S.fillStyle = 'rgba(196,214,238,.92)'; S.font = '500 8px ' + FONT; S.textAlign = 'right';
+    S.fillText(parts.join(' · ') || '—', x + w - pad, yy);
+    S.textAlign = 'left';
+    yy += 16;
+  }
+
+  /* 最近的工具调用（没有就退回最近事件） */
+  if (withEv) {
+    yy += 4;
     S.fillStyle = 'rgba(120,132,150,.35)'; S.fillRect(x + pad, yy - 4, w - pad * 2, 1);
     S.fillStyle = 'rgba(140,152,170,.7)'; S.font = '500 8px ' + FONT;
-    S.fillText('\u6700\u8fd1\u4e8b\u4ef6', x + pad, yy);
-    yy += 15;
+    S.fillText(tools.length ? '最近工具调用' : '最近事件', x + pad, yy);
+    yy += 14;
     for (const e of evs) {
       const t = String(e[0] || ''), kd = String(e[1] || 'sys'), msg = String(e[2] || '');
       S.fillStyle = 'rgba(120,132,150,.85)'; S.font = '500 7px ' + FONT;
@@ -1615,13 +1674,14 @@ function drawPinCard() {
       S.fillStyle = PEVC[kd] || PEVC.sys; S.font = '500 8px ' + FONT;
       const room = w - pad * 2 - 46;
       let cut = msg;
-      if (S.measureText(cut).width > room) { while (cut.length > 1 && S.measureText(cut + '\u2026').width > room) cut = cut.slice(0, -1); cut += '\u2026'; }
+      if (S.measureText(cut).width > room) { while (cut.length > 1 && S.measureText(cut + '…').width > room) cut = cut.slice(0, -1); cut += '…'; }
       S.fillText(cut, x + pad + 40, yy);
       yy += 13;
     }
   }
   S.restore();
 }
+
 /* ---------- callout box with leader line (follows the camera) ---------- */
 const CHECKS = [['STABILITY CHECK', 'CFL = |u| Δt / Δx'], ['MASS CONSERVATION', 'Σ ρ dV = const'], ['RESIDUAL NORM', 'r = ‖b − A·u‖₂'],
   ['BOUNDARY', 'u · n = 0  on ∂Ω'], ['PROJECTION', '∇²p = ∇ · u* / Δt']];
@@ -2166,6 +2226,48 @@ var ZXEV = [], ZXEVI = 0;   // 真事件流（驾驶舱的 CK.feed），code 面
     { t: 'INFER',   m: [['TOK/S', 'tps', 1], ['TTFB MS', 'ttfb', 0], ['CTX MAX', 'ctxmax', 0], ['TOKENS', 'tokens', 0]] }
   ];
   var ZXPCT = { cpu: 1, ram: 1, gpu: 1, vrampct: 1, ctxpct: 1 };
+  /* 每块面板绑一个独立指标。以前是按角度分五族，一圈 53 块里相邻十块同族 ⇒
+     点哪块卡片都一样、面板上的读数也重复。现在槽序号决定指标、序号/17 决定统计
+     口径（当前/均值/最大/最小），17×4=68 > 53，整圈没有两块重复。 */
+  var ZXM = [
+    ['CPU', 'cpu', 0], ['RAM', 'ram', 0], ['MEM', 'memgb', 1], ['GPU', 'gpu', 0],
+    ['VRAM', 'vram', 0], ['VR%', 'vrampct', 0], ['TEMP', 'gputemp', 0], ['CTX', 'ctx', 0],
+    ['CTXM', 'ctxmax', 0], ['CTX%', 'ctxpct', 0], ['TOK', 'tokens', 0], ['TOOL', 'tools', 0],
+    ['AGT', 'agents', 0], ['T/S', 'tps', 1], ['TTFB', 'ttfb', 0], ['SC', 'score', 0], ['WST', 'worst', 0]
+  ];
+  var ZXSTAT = [['', ''], [' AVG', 'avg'], [' MAX', 'max'], [' MIN', 'min']];
+  function zxSlotIdx(s) {
+    try {
+      var sl = (typeof slots !== 'undefined') ? slots : null;
+      var i = sl ? sl.indexOf(s) : -1;
+      if (i >= 0) return i;
+    } catch (e) {}
+    var T0 = 6.283185307179586, x = ((s.a % T0) + T0) % T0;
+    return Math.round(x / T0 * 53);
+  }
+  /* 同一指标的四种口径都从 60 秒历史里算，不是换个随机数 */
+  function zxStatVal(key, how) {
+    var cur = (ZXD && typeof ZXD === 'object') ? ZXD[key] : null;
+    if (!how) return (cur == null || !isFinite(cur)) ? null : cur;
+    var H = ZXHIS[key] || [], sum = 0, n = 0, mx = -Infinity, mn = Infinity;
+    for (var i = 0; i < H.length; i++) {
+      var v = H[i];
+      if (v == null || !isFinite(v)) continue;
+      sum += v; n++;
+      if (v > mx) mx = v;
+      if (v < mn) mn = v;
+    }
+    if (!n) return null;
+    return how === 'avg' ? sum / n : (how === 'max' ? mx : mn);
+  }
+  function zxGet(m) {
+    if (!m) return null;
+    if (m[1] === 'score' || m[1] === 'worst') {
+      var dv = (ZXD && typeof ZXD === 'object') ? ZXD[m[1]] : null;
+      if (!m[3]) return (dv == null || !isFinite(dv)) ? null : dv;
+    }
+    return zxStatVal(m[1], m[3]);
+  }
   var ZXF = null, ZXFOK = [], ZXROW = 0, ZXCUR = null, ZXCURY = -1e9, ZXPAIR = [];
   /* 每秒一个采样攒成历史，曲线和柱状图画的就是它，不是随机游走 */
   var ZXHIS = {}, ZXHISN = 60, ZXHIS_AT = 0;
@@ -2182,15 +2284,11 @@ var ZXEV = [], ZXEVI = 0;   // 真事件流（驾驶舱的 CK.feed），code 面
   window.__zxHistAt = function () { return ZXHIS_AT; };
   window.__zxData = function () { return ZXD; };
   window.__zxCharts = { spark: 0, bars: 0, wave: 0, gauge: 0, ev: 0, kv: 0, prog: 0, grid: 0, matrix: 0 };
-  /* 钉住卡要按槽角度取族；ZXFAM 在这个闭包里 */
-  window.__zxFamAt = function (a) {
-    var T = 6.283185307179586, x = ((a % T) + T) % T;
-    var f = ZXFAM[Math.floor(x / (T / ZXFAM.length)) % ZXFAM.length];
-    return { t: f.t, m: f.m };
-  };  // 自检：真的用上读数画了几块
+  /* 钉住卡读的是槽自己的指标（renderSlot 包装器把它挂在 s.__zx 上），
+     不再按角度回查族表 —— 那也是「点哪块都一样」的来源之一。 */
   /* 真读数按目标文字的位数/小数位/百分号排版，版面宽度不变 */
   function zxFmt(tok, m) {
-    var v = ZXD ? ZXD[m[1]] : null;
+    var v = zxGet(m);
     if (v == null || !isFinite(v)) return null;
     var mm = /^(\d+)(?:\.(\d+))?(%)?$/.exec(tok);
     if (!mm && !/^[\d.]+e[+-]\d+$/i.test(tok)) return null;
@@ -2297,14 +2395,20 @@ var ZXEV = [], ZXEVI = 0;   // 真事件流（驾驶舱的 CK.feed），code 面
         var o = ZXON, of = ZXF, orow = ZXROW, oc = ZXCUR;
         ZXON = !!(ZXD && s);
         if (ZXON) {
-          var T = 6.283185307179586, a = ((s.a % T) + T) % T;
-          ZXF = ZXFAM[Math.floor(a / (T / ZXFAM.length)) % ZXFAM.length];
+          var si = zxSlotIdx(s), mm = ZXM[si % ZXM.length], st = ZXSTAT[Math.floor(si / ZXM.length) % ZXSTAT.length];
+          // 这块面板的四行就是同一指标的四个口径（当前/均值/最大/最小），
+          // 指标本身由槽序号决定 —— 相邻两块绝不会是同一个数
+          ZXF = { t: mm[0] + st[0], m: [] };
+          for (var im = 0; im < ZXSTAT.length; im++) {
+            ZXF.m.push([mm[0] + ZXSTAT[im][0], mm[1], mm[2], ZXSTAT[im][1]]);
+          }
+          s.__zx = { idx: si, t: mm[0], key: mm[1], dec: mm[2], stat: st[1], statLabel: st[0], pct: !!ZXPCT[mm[1]] };
           ZXROW = 0; ZXCUR = null;
           // 只给有读数的指标发行标签：模型没跑时 TOK/S、TTFB 是 null，
           // 这种行不该出现 —— 否则标签写着 TTFB、数值却是随机的。
           ZXFOK = [];
           for (var i0b = 0; i0b < ZXF.m.length; i0b++) {
-            var vv = ZXD[ZXF.m[i0b][1]];
+            var vv = zxGet(ZXF.m[i0b]);
             if (vv != null && isFinite(vv)) ZXFOK.push(ZXF.m[i0b]);
           }
           if (!ZXFOK.length) ZXFOK = ZXF.m.slice();
@@ -2469,7 +2573,7 @@ var ZXEV = [], ZXEVI = 0;   // 真事件流（驾驶舱的 CK.feed），code 面
       ZXD=o;
       if(o.ev&&o.ev.length){ ZXEV=o.ev; ZXEVI++; try{ window.__zxEv=o.ev }catch(e9){} }
       try{
-        var HK=['cpu','gpu','ram','memgb','vram','vrampct','gputemp','ctx','ctxpct','tps','tokens','ttfb'], i3, hk, hv;
+        var HK=['cpu','gpu','ram','memgb','vram','vrampct','gputemp','ctx','ctxpct','tps','tokens','ttfb','score','worst'], i3, hk, hv;
         for(i3=0;i3<HK.length;i3++){
           hk=HK[i3]; hv=o[hk];
           if(hv==null||typeof hv!=='number'||!isFinite(hv)){ if(hk==='tps'||hk==='ttfb') hv=0; else continue; }
