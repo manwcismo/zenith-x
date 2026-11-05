@@ -6787,6 +6787,7 @@ function ckCodeRender(){
     box.classList.add('idle');
     /* 只换文案，不重建节点：innerHTML 每秒重写会把呼吸动画打回起点 */
     if(box.__ph!==ph){ box.__ph=ph; box.innerHTML='<i>'+ph+'</i>'; }
+    box.__sig='';           // 占位符不是正文，下一段流必须重建
     return;
   }
   box.classList.remove('idle'); box.__ph='';
@@ -6810,12 +6811,21 @@ function ckCodeRender(){
   var atLive=(end>=CK.live.length);
   /* 光标做平滑呼吸，不再 24 帧硬闪；回看历史时不显示 */
   var pulse=0.30+0.70*(0.5+0.5*Math.sin(CK.tick*0.22));
-  var caret=atLive?('<em style="opacity:'+pulse.toFixed(2)+'">▌</em>'):'';
+  var caret=atLive?'<em class="ck-caret">▌</em>':'';
   var chip=(CK.freeze==null)?'':
     '<div class="ck-back"><i>↑ 回看'+(CK.back?(' · 上翻 '+CK.back+' 屏'):' · 已暂停')+' · 滚轮下滚回到最新</i></div>';
-  box.innerHTML=chip+'<div>'+String(tail).replace(/</g,'&lt;')+caret+'</div>';
-  if(atLive) box.scrollTop=box.scrollHeight;
-  else box.scrollTop=0;
+  /* 只有正文真的变了才重建 DOM：这个函数每秒跑 ~10 次，而光标呼吸是每帧都在变的。
+     以前每帧重写 innerHTML 再读一次 scrollHeight（强制同步布局），
+     正文没动的时候这两件事都是白做的。 */
+  var sig=(atLive?'L':'F')+'|'+(CK.back|0)+'|'+tail;
+  if(box.__sig!==sig){
+    box.__sig=sig;
+    box.innerHTML=chip+'<div>'+String(tail).replace(/</g,'&lt;')+caret+'</div>';
+    if(atLive) box.scrollTop=box.scrollHeight;
+    else box.scrollTop=0;
+  }
+  var em=box.querySelector('em.ck-caret');
+  if(em) em.style.opacity=pulse.toFixed(2);
 }
 /* ---------- 右：吞吐速度线 ---------- */
 function ckSpeedDraw(){
