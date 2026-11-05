@@ -862,6 +862,22 @@ const KEYS = ['dt', 'CFL', 'nu', 'Re', 'tol', 'iter', 'L2', 'mass', 'div', 'u_ma
 const CODE_T = ['load()', 'step(u)', 'proj(p)', 'bc.apply', 'solve()', 'grad p', 'div u', 'assert', 'f_eq', 'stream', 'collide', 'ok', 'PASS',
   'ref#12', 'diff', 'L2<tol', 'u*', '->', '==', 'dt/2', 'emit', 'push', 'read', 'fig3', 'eq4'];
 const rgba = (t, a) => `rgba(${t[0]},${t[1]},${t[2]},${a})`;
+/* 面板行标签 + 取值：全部来自本机读数，max>0 的行才画小进度条 */
+const ZKR = [['CPU %', 'cpu', 0, 100], ['RAM %', 'ram', 0, 100], ['MEM GB', 'memgb', 1, 32],
+  ['GPU %', 'gpu', 0, 100], ['VRAM MB', 'vram', 0, 0], ['VRAM %', 'vrampct', 0, 100],
+  ['GPU C', 'gputemp', 0, 100], ['CTX %', 'ctxpct', 0, 100], ['CTX MAX', 'ctxmax', 0, 0],
+  ['TOKENS', 'tokens', 0, 0], ['TOOLS', 'tools', 0, 0], ['AGENTS', 'agents', 0, 0],
+  ['TOK/S', 'tps', 1, 0], ['TTFB MS', 'ttfb', 0, 0]];
+const zxDig = (v, d) => (v == null || !isFinite(v)) ? '—' : (d ? Number(v).toFixed(d) : String(Math.round(v)));
+const zxOff = (x0, y0) => (Math.abs(Math.round(x0 * 3 + y0 * 7)) % ZKR.length);   // 每个面板取不同窗口，整墙不重复
+function zxKv(off, n) {
+  const d = window.__zxData ? window.__zxData() : null, out = [];
+  for (let i = 0; i < n; i++) {
+    const r = ZKR[(off + i) % ZKR.length], raw = d ? d[r[1]] : null;
+    out.push([r[0], zxDig(raw, r[2]), (r[3] > 0 && raw != null && isFinite(raw)) ? Math.max(0, Math.min(1, raw / r[3])) : -1]);
+  }
+  return out;
+}
 const fmtNum = () => { const k = rnd(); return k < 0.3 ? rr(0, 1).toFixed(3) : k < 0.55 ? (rr(1, 9).toFixed(1) + 'e-' + (2 + (rnd() * 5 | 0))) : k < 0.8 ? String((rnd() * 9999) | 0) : rr(0, 100).toFixed(1); };
 function glyphStrips(x, x1, y0, y1, pitch, opt, ctx) {
   const tint = opt.tint;
@@ -881,7 +897,11 @@ function glyphStrips(x, x1, y0, y1, pitch, opt, ctx) {
 // ---- block renderers: (ctx, x0, x1, y0, y1, tint) — x is radial, y is tangential ----
 function header(c, x0, x1, y, t) {
   c.font = `700 4.3px ${FONT}`; c.fillStyle = rgba(t, 0.95); c.fillText(pick(HEAD), x0, y);
-  c.fillStyle = rgba(t, 0.55); c.fillText(String((rnd() * 99) | 0).padStart(2, '0'), x1 - 6, y);
+  // 右上角那两位数是本机读数（按面板取不同指标），不是随机数
+  const d = window.__zxData ? window.__zxData() : null;
+  const r0 = ZKR[(zxOff(x0, y) + 1) % ZKR.length], hv = d ? d[r0[1]] : null;
+  c.fillStyle = rgba(t, 0.55);
+  c.fillText(hv == null || !isFinite(hv) ? '—' : String(Math.round(hv)).padStart(2, '0').slice(-2), x1 - 6, y);
   c.fillStyle = rgba(t, 0.3); c.fillRect(x0, y + 5.6, x1 - x0, 0.45);
   return y + 7.5;
 }
@@ -929,16 +949,25 @@ const BLOCKS = {
     }
   },
   kv(c, x0, x1, y0, y1, t) {
-    let y = y1 - y0 > 18 ? header(c, x0, x1, y0, t) : y0 + 1;
+    const TT = window.__zxTitle || ((x, f) => f());
+    let y = y1 - y0 > 18 ? TT('SYS', () => header(c, x0, x1, y0, t)) : y0 + 1;
     c.font = `500 3.6px ${FONT}`;
-    while (y < y1 - 4) {
-      c.fillStyle = rgba(t, 0.5); c.fillText(pick(KEYS), x0, y);
-      const v = fmtNum(); c.fillStyle = rgba(t, 0.95); c.textAlign = 'right'; c.fillText(v, x1, y); c.textAlign = 'left';
-      const bx = x0 + 14, bw = Math.max(0, x1 - x0 - 14 - v.length * 2.2 - 4);
-      c.fillStyle = rgba(t, 0.15); c.fillRect(bx, y + 1.2, bw, 1.2);
-      c.fillStyle = rgba(t, 0.7); c.fillRect(bx, y + 1.2, bw * rnd(), 1.2);
+    const rows = zxKv(zxOff(x0, y0), Math.max(1, Math.floor((y1 - 3 - y) / 5.2)));
+    window.__zxOwn = 1;
+    for (let i = 0; i < rows.length && y < y1 - 4; i++) {
+      const v = rows[i][1], bar = rows[i][2];
+      c.fillStyle = rgba(t, 0.5); c.fillText(rows[i][0], x0, y);
+      c.fillStyle = rgba(t, v === '—' ? 0.28 : 0.95); c.textAlign = 'right'; c.fillText(v, x1, y); c.textAlign = 'left';
+      try { var _P = window.__zxPairs || (window.__zxPairs = []); _P.push(rows[i][0] + '=' + v); if (_P.length > 40) _P.shift(); } catch (e) {}
+      if (bar >= 0) {
+        const bx = x0 + 14, bw = Math.max(0, x1 - x0 - 14 - v.length * 2.2 - 4);
+        c.fillStyle = rgba(t, 0.15); c.fillRect(bx, y + 1.2, bw, 1.2);
+        c.fillStyle = rgba(t, 0.7); c.fillRect(bx, y + 1.2, bw * bar, 1.2);
+      }
       y += 5.2;
     }
+    window.__zxOwn = 0;
+    try { window.__zxCharts.kv++ } catch (e) {}
   },
   spark(c, x0, x1, y0, y1, t) {
     const TT = window.__zxTitle || ((x, f) => f());
@@ -1009,24 +1038,43 @@ const BLOCKS = {
     }
   },
   prog(c, x0, x1, y0, y1, t) {
-    let y = y1 - y0 > 18 ? header(c, x0, x1, y0, t) : y0 + 1;
+    // 每一行是一条真实占用率（% / 它的上限）
+    const PR = [['CTX', 'ctxpct', 100], ['RAM', 'ram', 100], ['VRAM', 'vrampct', 100], ['CPU', 'cpu', 100], ['GPU', 'gpu', 100], ['GPU C', 'gputemp', 100], ['MEM', 'memgb', 32]];
+    const TT = window.__zxTitle || ((x, f) => f());
+    let y = y1 - y0 > 18 ? TT('USAGE', () => header(c, x0, x1, y0, t)) : y0 + 1;
     c.font = `500 3.4px ${FONT}`;
-    while (y < y1 - 5) {
-      const p = rnd();
-      c.fillStyle = rgba(t, 0.55); c.fillText(pick(['read', 'build', 'review', 'qa', 'sync', 'diff']), x0, y);
-      c.fillStyle = rgba(t, 0.9); c.textAlign = 'right'; c.fillText((p * 100 | 0) + '%', x1, y); c.textAlign = 'left';
+    const d = window.__zxData ? window.__zxData() : null, off = zxOff(x0, y0);
+    const rows = Math.max(1, Math.floor((y1 - 5 - y) / 5.4));
+    window.__zxOwn = 1;
+    for (let i = 0; i < rows && y < y1 - 5; i++) {
+      const r = PR[(off + i) % PR.length], raw = d ? d[r[1]] : null;
+      const p = (raw == null || !isFinite(raw)) ? 0 : Math.max(0, Math.min(1, raw / r[2]));
+      c.fillStyle = rgba(t, 0.55); c.fillText(r[0], x0, y);
+      c.fillStyle = rgba(t, raw == null ? 0.3 : 0.9); c.textAlign = 'right'; c.fillText(raw == null ? '—' : (p * 100 | 0) + '%', x1, y); c.textAlign = 'left';
       const bx = x0 + 15, bw = x1 - x0 - 26, segs = 12;
-      for (let i = 0; i < segs; i++) { c.fillStyle = rgba(t, i / segs < p ? 0.85 : 0.14); c.fillRect(bx + i * bw / segs, y + 0.6, bw / segs - 0.6, 2); }
+      for (let k = 0; k < segs; k++) { c.fillStyle = rgba(t, k / segs < p ? 0.85 : 0.14); c.fillRect(bx + k * bw / segs, y + 0.6, bw / segs - 0.6, 2); }
       y += 5.4;
     }
+    window.__zxOwn = 0;
+    try { window.__zxCharts.prog++ } catch (e) {}
   },
   grid(c, x0, x1, y0, y1, t) {
-    const y = y1 - y0 > 20 ? header(c, x0, x1, y0, t) : y0 + 1, p = rr(2.4, 3.2);
-    for (let yy = y; yy < y1 - p + 0.5; yy += p) for (let xx = x0; xx < x1 - p + 0.5; xx += p) {
-      const v = rnd();
-      c.fillStyle = v > 0.93 ? 'rgba(240,166,198,.95)' : rgba(t, 0.08 + v * v * 0.8);
+    // 格子亮起来多少 = 显存占用多少；尾部几格标热
+    const d = window.__zxData ? window.__zxData() : null;
+    const real = d && isFinite(d.vrampct);
+    const TT = window.__zxTitle || ((x, f) => f());
+    const y = y1 - y0 > 20 ? TT('VRAM %', () => header(c, x0, x1, y0, t)) : y0 + 1, p = rr(2.4, 3.2);
+    const cols = Math.max(1, Math.floor((x1 - x0) / p)), rowsN = Math.max(1, Math.floor((y1 - p + 0.5 - y) / p));
+    const total = cols * rowsN, lit = real ? Math.round(total * Math.max(0, Math.min(1, d.vrampct / 100))) : Math.round(total * rr(0.35, 0.7));
+    let k = 0;
+    for (let yy = y; yy < y1 - p + 0.5; yy += p) for (let xx = x0; xx < x1 - p + 0.5; xx += p, k++) {
+      const h = ((k * 2654435761) % 1000) / 1000;                 // 稳定的每格噪声：不随帧闪
+      if (k >= lit) { c.fillStyle = rgba(t, 0.07); c.fillRect(xx, yy, p - 0.6, p - 0.6); continue; }
+      const hot = real && k >= Math.max(0, lit - Math.max(2, Math.round(total * 0.04)));
+      c.fillStyle = hot ? 'rgba(240,166,198,.95)' : rgba(t, 0.35 + (1 - Math.min(1, k / Math.max(1, lit))) * 0.55 * (0.5 + h * 0.5));
       c.fillRect(xx, yy, p - 0.6, p - 0.6);
     }
+    try { if (real) window.__zxCharts.grid++ } catch (e) {}
   },
   gauge(c, x0, x1, y0, y1, t) {
     // 表盘读的是 CPU 占用；没有读数时才是装饰
@@ -1069,9 +1117,19 @@ const BLOCKS = {
   cols(c, x0, x1, y0, y1, t) { glyphStrips(x0, x1, y0, y1, rr(3.6, 4.6), { tint: t, colGap: true, th: 1.5 }, c); },
   barcode(c, x0, x1, y0, y1, t) { glyphStrips(x0, x1, y0, y1, rr(3.2, 4.2), { tint: t, solid: true, th: 1.8 }, c); },
   matrix(c, x0, x1, y0, y1, t) {
-    const p = rr(2.1, 2.6), dens = rr(0.35, 0.65);
-    for (let yy = y0; yy < y1 - 1; yy += p) for (let xx = x0; xx < x1; xx += p)
-      if (rnd() < dens) { c.fillStyle = rgba(t, rr(0.5, 1)); c.fillRect(xx, yy, 1.4, 1.4); }
+    // 亮点多少 = 上下文占用（ctx / ctxmax），空闲时几乎全暗，这是实话
+    const d = window.__zxData ? window.__zxData() : null;
+    const real = d && isFinite(d.ctxpct);
+    const p = rr(2.1, 2.6), dens = real ? Math.max(0, Math.min(1, d.ctxpct / 100)) : rr(0.35, 0.65);
+    const cols = Math.max(1, Math.floor((x1 - x0) / p)), rowsN = Math.max(1, Math.floor((y1 - 1 - y0) / p));
+    const total = cols * rowsN, lit = Math.round(total * dens);
+    let k = 0;
+    for (let yy = y0; yy < y1 - 1; yy += p) for (let xx = x0; xx < x1; xx += p, k++) {
+      const on = k < lit;
+      c.fillStyle = on ? rgba(t, rr(0.5, 1)) : rgba(t, 0.05);
+      c.fillRect(xx, yy, on ? 1.4 : 1, on ? 1.4 : 1);
+    }
+    try { if (real) window.__zxCharts.matrix++ } catch (e) {}
   },
 };
 const BLOCK_W = [['code', 16], ['kv', 11], ['spark', 9], ['bars', 8], ['prog', 7], ['grid', 7], ['gauge', 3], ['wave', 4],
@@ -1853,7 +1911,7 @@ var ZXEV = [], ZXEVI = 0;   // 真事件流（驾驶舱的 CK.feed），code 面
   window.__zxHist = function (k) { return ZXHIS[k] || null; };
   window.__zxHistAt = function () { return ZXHIS_AT; };
   window.__zxData = function () { return ZXD; };
-  window.__zxCharts = { spark: 0, bars: 0, wave: 0, gauge: 0, ev: 0 };  // 自检：真的用上读数画了几块
+  window.__zxCharts = { spark: 0, bars: 0, wave: 0, gauge: 0, ev: 0, kv: 0, prog: 0, grid: 0, matrix: 0 };  // 自检：真的用上读数画了几块
   /* 真读数按目标文字的位数/小数位/百分号排版，版面宽度不变 */
   function zxFmt(tok, m) {
     var v = ZXD ? ZXD[m[1]] : null;
@@ -1986,14 +2044,14 @@ var ZXEV = [], ZXEVI = 0;   // 真事件流（驾驶舱的 CK.feed），code 面
     try {
       var _ft = CanvasRenderingContext2D.prototype.fillText;
       CanvasRenderingContext2D.prototype.fillText = function (t, x, y, mw) {
-        if (ZXON) {
+        if (ZXON && !window.__zxOwn) {   // 已经整块用真读数画好的面板，不再二次替换，免得标签和值不是同一个指标
           var s0 = String(t), v = null, done = false;
           if (ZXF) {
             if (zxIsHead(s0)) { v = ZXF.t; done = true; }
             else if (ZXKEYS.indexOf(s0) >= 0) {
               ZXCUR = ZXFOK[ZXROW % ZXFOK.length]; ZXROW++; ZXCURY = y;
               v = ZXCUR[0]; done = true;
-            } else if (ZXCUR && Math.abs(y - ZXCURY) < 3.6) {
+            } else if (ZXCUR && Math.abs(y - ZXCURY) < 3.6 && !(/%$/.test(s0) && !ZXPCT[ZXCUR[1]])) {
               var fv = zxFmt(s0, ZXCUR);
               if (fv != null) {
                 v = fv; done = true;
@@ -2166,6 +2224,7 @@ var ZXEV = [], ZXEVI = 0;   // 真事件流（驾驶舱的 CK.feed），code 面
       his:(function(){var o={},k;for(k in ZXHIS)o[k]=ZXHIS[k].length;return o})(),
       charts:window.__zxCharts,
       ev:ZXEV.length, evseq:ZXEV.length?ZXEV[ZXEV.length-1][3]:0,
+      kvs:(window.__zxPairs||[]).slice(-10),
       cpu:(ZXHIS.cpu||[]).slice(-12),
       head:(function(){try{return HEAD.slice(0,3).join(',')}catch(e){return 'ERR:'+e.message}})(),
       keys:(function(){try{return KEYS.slice(0,3).join(',')}catch(e){return 'ERR:'+e.message}})(),
