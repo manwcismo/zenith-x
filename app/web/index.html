@@ -1365,6 +1365,11 @@ body[data-anim="off"] .hbar u{transition:none}
 .ck-code.idle i{color:#c9d2e0;font-size:10px;letter-spacing:.18em;animation:ckIdle 4.6s ease-in-out infinite}
 @keyframes ckIdle{0%,100%{opacity:.46}50%{opacity:.95}}
 .ck-code i{font-style:normal;color:#79828f;letter-spacing:.02em}
+/* 回看提示压在最上沿，不参与流式排版 */
+.ck-back{position:absolute;right:0;top:0;z-index:3;pointer-events:none;
+  background:rgba(5,7,11,.86);border:1px solid rgba(150,205,255,.26);padding:1px 6px 2px;
+  box-shadow:0 0 12px rgba(0,0,0,.9)}
+.ck-back i{color:#9fb6cf;font-size:9px;letter-spacing:.14em;text-shadow:none}
 .ck-code em{font-style:normal;color:#ff5c8a}
 /* 底部 8 宫格 */
 .ck-grid{display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:1fr 1fr;gap:8px;
@@ -6457,6 +6462,7 @@ function ckBegin(keep){
   CK.t0=performance.now();CK.ttfb=0;CK.rBase=keep?(CK.tokens||0):0;
   if(!keep){
     CK.tokens=0;CK.tps=0;CK.live='';CK.tools=[];CK.toolCalls=0;CK.round=1;
+    CK.back=0;CK.freeze=null;
   }else{
     CK.round=(CK.round||1)+1;
   }
@@ -6474,7 +6480,8 @@ function ckToken(n){
 function ckText(piece){
   if(!piece)return;
   CK.live+=piece;
-  if(CK.live.length>1400)CK.live=CK.live.slice(-1400);
+  // 回看要能往回翻，缓冲留长一些；渲染窗口另由 ckCodeRender 截
+  if(CK.live.length>8000){ var _drop=CK.live.length-8000; CK.live=CK.live.slice(_drop); if(CK.freeze!=null) CK.freeze=Math.max(0,CK.freeze-_drop); }
 }
 // 本轮消息构成（各角色 token 估算）——请求发出时顺手记下，不额外算一遍
 function ckMix(msgs){
@@ -6779,6 +6786,7 @@ function ckCodeRender(){
   if(tpsEl)tpsEl.textContent=(CK.tps?CK.tps.toFixed(1):'0.0')+' tok/s';
   var live=(CK.phase==='PREFILL'||CK.phase==='STREAM'||CK.phase==='TOOL');
   if(!CK.live){
+    CK.freeze=null;
     var ph=(CK.phase==='TOOL')?'执行工具中…'
           :(CK.phase==='PREFILL'?'等待首个 token…'
           :(CK.round>1?'本轮只有工具调用 · 等待最终作答':'待机 · 无输出'));
@@ -6788,12 +6796,32 @@ function ckCodeRender(){
     return;
   }
   box.classList.remove('idle'); box.__ph='';
-  var tail=CK.live.slice(-620);
-  /* 光标做平滑呼吸，不再 24 帧硬闪 */
+  /* 指针压在文字屏上时冻结视窗：滚轮往回翻历史，松开就回到实时流 */
+  if(!box.__ckWire){
+    box.__ckWire=1;
+    box.addEventListener('pointerenter',function(){ if(CK.freeze==null) CK.freeze=CK.live.length; });
+    box.addEventListener('pointerleave',function(){ CK.back=0; CK.freeze=null; });
+    box.addEventListener('wheel',function(e){
+      e.preventDefault();
+      if(CK.freeze==null) CK.freeze=CK.live.length;
+      var d=e.deltaY>0?-1:1;
+      CK.back=Math.max(0,Math.min(48,(CK.back|0)+d));
+      if(CK.back===0) CK.freeze=CK.live.length;   // 翻回最新 → 解冻
+      ckCodeRender();
+    },{passive:false});
+  }
+  /* 每上翻一格，窗口整体往前挪 140 字：看到的是更早那段，而不是把窗口拉长 */
+  var end=(CK.freeze==null)?CK.live.length:Math.max(0,Math.min(CK.freeze,CK.live.length)-(CK.back|0)*140);
+  var tail=CK.live.slice(Math.max(0,end-620),end);
+  var atLive=(end>=CK.live.length);
+  /* 光标做平滑呼吸，不再 24 帧硬闪；回看历史时不显示 */
   var pulse=0.30+0.70*(0.5+0.5*Math.sin(CK.tick*0.22));
-  var caret='<em style="opacity:'+pulse.toFixed(2)+'">▌</em>';
-  box.innerHTML='<div>'+String(tail).replace(/</g,'&lt;')+caret+'</div>';
-  box.scrollTop=box.scrollHeight;
+  var caret=atLive?('<em style="opacity:'+pulse.toFixed(2)+'">▌</em>'):'';
+  var chip=(CK.freeze==null)?'':
+    '<div class="ck-back"><i>↑ 回看'+(CK.back?(' · 上翻 '+CK.back+' 屏'):' · 已暂停')+' · 滚轮下滚回到最新</i></div>';
+  box.innerHTML=chip+'<div>'+String(tail).replace(/</g,'&lt;')+caret+'</div>';
+  if(atLive) box.scrollTop=box.scrollHeight;
+  else box.scrollTop=0;
 }
 /* ---------- 右：吞吐速度线 ---------- */
 function ckSpeedDraw(){
@@ -7031,7 +7059,7 @@ function ckHaloInit(){
   // 按满分辨率分配会在 GPU 侧拖住 400~550ms（实测 px=60000 时启动零掉帧），
   // 驾驶舱真打开时再由 halo.full 补回满画质。
   var HALO_WARM_PX=60000;
-  fr.src=haloOrigin()+'/haloflux/native/index.html?ui=0&bgm=0&camera=1&scan=1&preset=MINE&v=30'
+  fr.src=haloOrigin()+'/haloflux/native/index.html?ui=0&bgm=0&camera=1&scan=1&preset=MINE&v=32'
         +'&px='+HALO_WARM_PX+'&v=5&paused=1'
         +'&tempo=0.4&ringSpeed=0.06&glow=0.5&beamGlow=0.8&camZoom=0.6';
   box.classList.add('halo-on');

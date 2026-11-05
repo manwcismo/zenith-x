@@ -849,7 +849,20 @@ function updateRing(dt) {
   else { rot.hold -= dt; ringRot += 0.02 * dt; }
 }
 /* ---------- pointer: drag the band, hover a panel ---------- */
-let drag = null, hoverSlot = null;
+let drag = null, hoverSlot = null, pinned = null;
+/* 指针自己的镜头：滚轮推近、指针视差。每帧在镜头序列之上重算，不累积 */
+let userZ = 1, parX = 0, parY = 0, parXs = 0, parYs = 0;
+function applyUserCam() {
+  parXs += (parX - parXs) * 0.10; parYs += (parY - parYs) * 0.10;
+  cam.z = Math.max(0.7, Math.min(3.0, cam.z * userZ));
+  cam.x += parXs / cam.z; cam.y += parYs / cam.z;
+  clampCam();
+}
+stage.addEventListener('wheel', e => {
+  e.preventDefault();
+  const k = e.deltaY > 0 ? 1 / 1.09 : 1.09;
+  userZ = Math.max(0.75, Math.min(2.4, userZ * k));
+}, { passive: false });
 function slotAt(px, py) {
   const wx = (px - W / 2) / cam.z + cam.x, wy = (py - H / 2) / cam.z + cam.y;
   const dx = wx - cx, dy = wy - cy, r = Math.hypot(dx, dy);
@@ -875,9 +888,14 @@ stage.addEventListener('pointermove', e => {
     ringRot = drag.rot + dx / (Math.max(0.2, cam.z) * mid);   // 屏幕像素 → 弧度，跟手
     return;
   }
-  hoverSlot = slotAt(localPt(e).x, localPt(e).y);
+  const lp = localPt(e);
+  hoverSlot = slotAt(lp.x, lp.y);
+  // 指针往右 → 画面反向轻移，产生"看进去"的立体感
+  parX = -(lp.x / Math.max(1, W) - 0.5) * 64;
+  parY = -(lp.y / Math.max(1, H) - 0.5) * 44;
   stage.style.cursor = hoverSlot ? 'grab' : 'default';
 });
+stage.addEventListener('pointerleave', () => { parX = 0; parY = 0; });
 function endDrag(e) {
   if (!drag) return;
   const s = drag.slot, moved = drag.moved;
@@ -885,12 +903,15 @@ function endDrag(e) {
   rot.hold = 0.6;                         // 松手后先停一拍，再让节拍接管
   stage.style.cursor = hoverSlot ? 'grab' : 'default';
   try { stage.releasePointerCapture(e.pointerId); } catch (e0) {}
-  if (moved < 4 && s) s.flash = 1;        // 点一下：该面板整体亮起
+  if (moved < 4) {                        // 点一下：亮起 + 钉住展开卡（点同一个取消）
+    if (s) { s.flash = 1; pinned = (pinned === s) ? null : s; }
+    else pinned = null;
+  }
 }
 stage.addEventListener('pointerup', endDrag);
 stage.addEventListener('pointercancel', endDrag);
 stage.addEventListener('pointerleave', () => { if (!drag) { hoverSlot = null; stage.style.cursor = 'default'; } });
-window.__haloDbg = () => ({ hover: hoverSlot ? slots.indexOf(hoverSlot) : -1, drag: !!drag, rot: +ringRot.toFixed(4), z: +cam.z.toFixed(2) });
+window.__haloDbg = () => ({ hover: hoverSlot ? slots.indexOf(hoverSlot) : -1, drag: !!drag, rot: +ringRot.toFixed(4), z: +cam.z.toFixed(2), pin: pinned ? slots.indexOf(pinned) : -1, zoom: +userZ.toFixed(3), par: [+parXs.toFixed(1), +parYs.toFixed(1)], parRaw: [+parX.toFixed(1), +parY.toFixed(1)], cx: +cam.x.toFixed(1), cz: +cam.z.toFixed(2) });
 function buildCards() {
   slots = [];
   const band = RO - R, mid = R + band * 0.42;
@@ -1249,6 +1270,12 @@ function drawRing(dt) {
       S.globalAlpha = 0.55; S.fillRect(R, -hh / 2, band, 1); S.fillRect(R, hh / 2 - 1, band, 1);
       S.globalAlpha = 1; S.globalCompositeOperation = 'source-over';
     }
+    if (s === pinned) {                                      // 钉住的面板：常亮细框，跟着环一起转
+      S.globalCompositeOperation = 'lighter';
+      S.fillStyle = '#9fd4ff'; S.globalAlpha = 0.09; S.fillRect(R, -hh / 2, band, hh);
+      S.globalAlpha = 0.85; S.fillRect(R, -hh / 2, 1, hh); S.fillRect(R + band - 1, -hh / 2, 1, hh);
+      S.globalAlpha = 1; S.globalCompositeOperation = 'source-over';
+    }
     S.restore();
   }
   // rulers & rim bands (all rotate with the ring)
@@ -1287,7 +1314,7 @@ function drawRing(dt) {
 
 /* ---------- frame ---------- */
 function drawStage(dt) {
-  updateBeat(dt); updateCam(dt); updateOuter(dt);
+  updateBeat(dt); updateCam(dt); applyUserCam(); updateOuter(dt);
   if (rnd() < dt * C.cometTrickle) spawnComet();
   webRot += dt * (0.03 + env * 0.12) * C.webSpin;
   updateRing(dt);
@@ -1408,8 +1435,53 @@ function drawStage(dt) {
   }
 
   drawCallout();
+  drawPinCard();
 }
 
+/* ---------- pinned panel: 点开的面板放大成一张读数卡 ---------- */
+const PINPCT = { cpu: 1, ram: 1, gpu: 1, vrampct: 1, ctxpct: 1 };
+function pinVal(m, d) {
+  const v = d ? d[m[1]] : null;
+  if (v == null || !isFinite(v)) return '\u2014';
+  const s = m[2] ? Number(v).toFixed(m[2]) : String(Math.round(v));
+  return PINPCT[m[1]] ? s + '%' : s;
+}
+function drawPinCard() {
+  if (!pinned) return;
+  const fam = window.__zxFamAt ? window.__zxFamAt(pinned.a) : null;
+  const d = window.__zxData ? window.__zxData() : null;
+  const rows = fam ? fam.m : [];
+  const w = Math.min(330, Math.max(230, W * 0.30)), pad = 13, rh = 24;
+  const h = pad * 2 + 20 + rows.length * rh;
+  const x = W - w - 22, y = Math.max(14, (H - h) * 0.5);
+  S.save();
+  S.setTransform(DPR, 0, 0, DPR, 0, 0);
+  S.globalCompositeOperation = 'source-over'; S.globalAlpha = 1;
+  S.fillStyle = 'rgba(7,9,13,.88)'; S.fillRect(x, y, w, h);
+  S.strokeStyle = 'rgba(150,205,255,.40)'; S.lineWidth = 1; S.strokeRect(x + .5, y + .5, w - 1, h - 1);
+  S.textBaseline = 'top'; S.textAlign = 'left';
+  S.fillStyle = 'rgba(175,218,255,.95)'; S.font = `700 10px ${FONT}`;
+  S.fillText(fam ? fam.t : 'PANEL', x + pad, y + pad + 1);
+  S.fillStyle = 'rgba(140,152,170,.8)'; S.font = `500 8px ${FONT}`; S.textAlign = 'right';
+  S.fillText('PINNED \u00b7 再点取消', x + w - pad, y + pad + 3);
+  S.textAlign = 'left';
+  let yy = y + pad + 24;
+  for (const m of rows) {
+    S.fillStyle = 'rgba(150,160,178,.9)'; S.font = `500 9px ${FONT}`;
+    S.fillText(m[0], x + pad, yy);
+    S.fillStyle = 'rgba(226,234,246,.96)'; S.font = `700 12px ${FONT}`; S.textAlign = 'right';
+    S.fillText(pinVal(m, d), x + w - pad, yy - 2);
+    S.textAlign = 'left';
+    const v = d ? d[m[1]] : null;
+    if (PINPCT[m[1]] && v != null && isFinite(v)) {
+      const bx = x + pad, bw = w - pad * 2, by = yy + 15;
+      S.fillStyle = 'rgba(120,132,150,.22)'; S.fillRect(bx, by, bw, 1.5);
+      S.fillStyle = 'rgba(150,205,255,.85)'; S.fillRect(bx, by, bw * Math.min(1, Math.max(0, v / 100)), 1.5);
+    }
+    yy += rh;
+  }
+  S.restore();
+}
 /* ---------- callout box with leader line (follows the camera) ---------- */
 const CHECKS = [['STABILITY CHECK', 'CFL = |u| Δt / Δx'], ['MASS CONSERVATION', 'Σ ρ dV = const'], ['RESIDUAL NORM', 'r = ‖b − A·u‖₂'],
   ['BOUNDARY', 'u · n = 0  on ∂Ω'], ['PROJECTION', '∇²p = ∇ · u* / Δt']];
@@ -1967,7 +2039,13 @@ var ZXEV = [], ZXEVI = 0;   // 真事件流（驾驶舱的 CK.feed），code 面
   window.__zxHist = function (k) { return ZXHIS[k] || null; };
   window.__zxHistAt = function () { return ZXHIS_AT; };
   window.__zxData = function () { return ZXD; };
-  window.__zxCharts = { spark: 0, bars: 0, wave: 0, gauge: 0, ev: 0, kv: 0, prog: 0, grid: 0, matrix: 0 };  // 自检：真的用上读数画了几块
+  window.__zxCharts = { spark: 0, bars: 0, wave: 0, gauge: 0, ev: 0, kv: 0, prog: 0, grid: 0, matrix: 0 };
+  /* 钉住卡要按槽角度取族；ZXFAM 在这个闭包里 */
+  window.__zxFamAt = function (a) {
+    var T = 6.283185307179586, x = ((a % T) + T) % T;
+    var f = ZXFAM[Math.floor(x / (T / ZXFAM.length)) % ZXFAM.length];
+    return { t: f.t, m: f.m };
+  };  // 自检：真的用上读数画了几块
   /* 真读数按目标文字的位数/小数位/百分号排版，版面宽度不变 */
   function zxFmt(tok, m) {
     var v = ZXD ? ZXD[m[1]] : null;
