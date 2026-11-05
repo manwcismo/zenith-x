@@ -1303,7 +1303,7 @@ body.ck-imm #winbar,body.ck-imm #wbG,body.ck-imm #wbR,body.ck-imm #wbB{display:n
 .ck-viz canvas{display:block;width:100%;height:100%}
 .ck-viz-c{background:radial-gradient(120% 90% at 50% 120%,#0d0f15,#06070a 72%);
   /* 两边那两块面板删了。环按原来的长宽比居中，窗口再宽环也不会被拉成 panoram 条 */
-  aspect-ratio:1.9;height:100%;width:auto;max-width:100%;justify-self:center}
+  width:100%;height:100%}
 /* 原生 HALOFLUX：铺满整个中栏，不吃鼠标事件（驾驶舱自己的文字浮在上层） */
 /* 画质靠"降内部分辨率 + CSS 放大"：iframe 的布局尺寸缩到 100%/hres，
    再由 transform 放回原尺寸。像素数按平方下降（0.7 → 只有 49%），
@@ -1781,10 +1781,6 @@ body.scrolled .top-bar{box-shadow:0 6px 20px rgba(0,0,0,.22)}
       <iframe id="ckHalo" class="ck-halo" src="" frameborder="0" scrolling="no"
               allow="autoplay" title="HALOFLUX"></iframe>
       <canvas id="ckArc"></canvas>
-      <div class="ck-hud" id="ckHud">
-        <div class="hud-cl l" id="hudL"></div>
-        <div class="hud-cl r" id="hudR"></div>
-      </div>
       <div class="ck-code" id="ckCode"></div>
       <div class="ck-viz-t">TOKEN STREAM<span class="ck-viz-r" id="ckTps">0.0 tok/s</span></div>
     </div>
@@ -7027,7 +7023,7 @@ function ckHaloInit(){
   // 按满分辨率分配会在 GPU 侧拖住 400~550ms（实测 px=60000 时启动零掉帧），
   // 驾驶舱真打开时再由 halo.full 补回满画质。
   var HALO_WARM_PX=60000;
-  fr.src=haloOrigin()+'/haloflux/native/index.html?ui=0&bgm=0&camera=1&scan=1&preset=MINE&v=26'
+  fr.src=haloOrigin()+'/haloflux/native/index.html?ui=0&bgm=0&camera=1&scan=1&preset=MINE&v=28'
         +'&px='+HALO_WARM_PX+'&v=5&paused=1'
         +'&tempo=0.4&ringSpeed=0.06&glow=0.5&beamGlow=0.8&camZoom=0.6';
   box.classList.add('halo-on');
@@ -7089,7 +7085,10 @@ function ckHaloFeed(){
       ctxmax:ctxMax,
       ctxpct:(ctxMax>0)?Math.round((CK.ctxUsed||0)/ctxMax*100):null,
       // 真实事件流：[时钟, 类型, 文本, 全局序号]
-      ev:CK.feed.slice(-12).map(function(e){return [e.t,e.k,e.m,e.s||0]})
+      ev:CK.feed.slice(-12).map(function(e){return [e.t,e.k,e.m,e.s||0]}),
+      // 原来 HUD 右列那两项：当前会话健康分、最差会话分
+      score:(function(){ try{ var c=curSession(); return (c&&window.shScoreOf)?window.shScoreOf(c).sc:null }catch(e){ return null } })(),
+      worst:(function(){ try{ var w=ckWorstSession(); return w?w.sc:null }catch(e){ return null } })()
     });
   }catch(e){}
 }

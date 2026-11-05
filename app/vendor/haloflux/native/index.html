@@ -381,8 +381,10 @@ function resizeStage(force) {
       Math.abs(DPR - _rsD) < 0.02 && Math.abs(C.ringWidth - _rsK) < 1e-6) return;
   W = r.width; H = r.height;
   stage.width = W * DPR; stage.height = H * DPR;
-  cx = W * 0.07; cy = H * 0.5;
-  R = Math.max(H * 0.78, W * 0.30);
+  // 驾驶员舱把 halo 拉满主区后宽高比 > 1.6，环再贴左就会把文字带挤成一条竖带 —— 这种情况把环居中并放大
+  var wide = W > H * 1.6;
+  cx = W * (wide ? 0.16 : 0.07); cy = H * 0.5;
+  R = wide ? Math.max(H * 0.92, W * 0.30) : Math.max(H * 0.78, W * 0.30);
   RO = R + Math.max(90, Math.min(240, H * 0.3, W * 0.13)) * C.ringWidth;
   RMAX = Math.hypot(W - cx, H / 2) + 60;
   thV = Math.asin(Math.min(1, (H / 2 + 60) / R));
@@ -867,7 +869,7 @@ const ZKR = [['CPU %', 'cpu', 0, 100], ['RAM %', 'ram', 0, 100], ['MEM GB', 'mem
   ['GPU %', 'gpu', 0, 100], ['VRAM MB', 'vram', 0, 0], ['VRAM %', 'vrampct', 0, 100],
   ['GPU C', 'gputemp', 0, 100], ['CTX %', 'ctxpct', 0, 100], ['CTX MAX', 'ctxmax', 0, 0],
   ['TOKENS', 'tokens', 0, 0], ['TOOLS', 'tools', 0, 0], ['AGENTS', 'agents', 0, 0],
-  ['TOK/S', 'tps', 1, 0], ['TTFB MS', 'ttfb', 0, 0]];
+  ['TOK/S', 'tps', 1, 0], ['TTFB MS', 'ttfb', 0, 0], ['SCORE', 'score', 0, 100], ['WORST', 'worst', 0, 100]];
 const zxDig = (v, d) => (v == null || !isFinite(v)) ? '—' : (d ? Number(v).toFixed(d) : String(Math.round(v)));
 const zxOff = (x0, y0) => (Math.abs(Math.round(x0 * 3 + y0 * 7)) % ZKR.length);   // 每个面板取不同窗口，整墙不重复
 function zxKv(off, n) {
