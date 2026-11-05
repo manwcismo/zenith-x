@@ -176,6 +176,31 @@
       }
     };
 
+    /* 贴图上限：4K 面贴在 96×143 的槽位里一个像素都看不到，却要吃掉
+       4096²×4 B×3 ≈ 200 MB 显存（WebView2 里会直接掉帧）。
+       默认降到 2048，需要看清皮肤细节的对比页用 &tex=4096 放行。 */
+    var TEXCAP = Math.max(256, Math.min(4096, parseInt(q.get('tex') || '2048', 10) || 2048));
+    function capTex(t) {
+      if (!t || !t.image) return t;
+      var iw = t.image.width || 0, ih = t.image.height || 0;
+      if (!iw || Math.max(iw, ih) <= TEXCAP) return t;
+      var sc = TEXCAP / Math.max(iw, ih);
+      var cw = Math.max(1, Math.round(iw * sc)), chh = Math.max(1, Math.round(ih * sc));
+      var c = document.createElement('canvas'); c.width = cw; c.height = chh;
+      var cx2 = c.getContext('2d');
+      cx2.imageSmoothingEnabled = true; cx2.imageSmoothingQuality = 'high';
+      cx2.drawImage(t.image, 0, 0, cw, chh);
+      var nt = new THREE.CanvasTexture(c);
+      nt.wrapS = t.wrapS; nt.wrapT = t.wrapT;
+      nt.flipY = t.flipY; nt.encoding = t.encoding; nt.anisotropy = t.anisotropy;
+      nt.needsUpdate = true;
+      return nt;
+    }
+    /* mat=toon（默认，赛璐璐阶梯）| pbr（带 roughness/normal 的物理材质，用来看材质本身） */
+    var MATKIND = (q.get('mat') || 'toon').toLowerCase();
+    var texLog = [];
+    window.__m3dTex = function () { return texLog; };
+
     root.traverse(function (o) {
       if (o.isBone && o.name === 'jaw' && !st.jaw) st.jaw = o;
       if (o.isMesh && o.material && !o.__isOutline) {
@@ -187,22 +212,45 @@
           grad.magFilter = THREE.NearestFilter;
           grad.generateMipmaps = false;
           grad.needsUpdate = true;
-          // 保住原材质的颜色：新模型是扁平色（无贴图），丢掉 color 会整只变白
-          var toon = new THREE.MeshToonMaterial({
-            color: oldMat.color ? oldMat.color.clone() : new THREE.Color(0xffffff),
-            map: oldMat.map || null,
-            gradientMap: grad,
-            transparent: oldMat.transparent,
-            alphaTest: oldMat.alphaTest,
-            side: oldMat.side
-          });
-          // 只有带贴图的（AI 烘焙那版）才用自发光提亮；扁平色材质自己够亮
-          if (oldMat.map) {
-            toon.emissiveMap = oldMat.map;
-            toon.emissive = new THREE.Color(0xffffff);
-            toon.emissiveIntensity = 0.10;
+          // 贴图一律先过尺寸上限：4K 面贴在这个槽位里一个像素都看不到，白吃显存
+          var mp = capTex(oldMat.map || null);
+          var nrm = capTex(oldMat.normalMap || null);
+          var rgh = capTex(oldMat.roughnessMap || null);
+          if (mp) texLog.push([o.name, mp.image.width + 'x' + mp.image.height]);
+          if (nrm) texLog.push([o.name + ':n', nrm.image.width + 'x' + nrm.image.height]);
+          if (rgh) texLog.push([o.name + ':r', rgh.image.width + 'x' + rgh.image.height]);
+          var baseColor = oldMat.color ? oldMat.color.clone() : new THREE.Color(0xffffff);
+          var mat;
+          if (MATKIND === 'pbr') {
+            /* 物理材质：normal / roughness 在这里真的参与着色，用来判断贴图本身做得好不好。
+               槽位里默认不用 —— 赛璐璐阶梯才是这个角色的观感。 */
+            mat = new THREE.MeshStandardMaterial({
+              color: baseColor, map: mp, normalMap: nrm, roughnessMap: rgh,
+              metalnessMap: capTex(oldMat.metalnessMap || null),
+              metalness: oldMat.metalness != null ? oldMat.metalness : 0.0,
+              roughness: 1.0,
+              transparent: oldMat.transparent, alphaTest: oldMat.alphaTest, side: oldMat.side
+            });
+          } else {
+            /* 保住原材质的颜色：新模型是扁平色（无贴图），丢掉 color 会整只变白 */
+            mat = new THREE.MeshToonMaterial({
+              color: baseColor,
+              map: mp,
+              gradientMap: grad,
+              normalMap: nrm,
+              normalScale: oldMat.normalScale ? oldMat.normalScale.clone() : new THREE.Vector2(1, 1),
+              transparent: oldMat.transparent,
+              alphaTest: oldMat.alphaTest,
+              side: oldMat.side
+            });
+            // 只有带贴图的（AI 烘焙那版）才用自发光提亮；扁平色材质自己够亮
+            if (mp) {
+              mat.emissiveMap = mp;
+              mat.emissive = new THREE.Color(0xffffff);
+              mat.emissiveIntensity = 0.10;
+            }
           }
-          o.material = toon;
+          o.material = mat;
           /* 蒙皮网格的描边必须同样是 SkinnedMesh，否则那层壳停在绑定姿态上，
              头一转就多出一个黑色的影子人。带动画的模型直接不描边。 */
           try {
@@ -254,6 +302,11 @@
     })();
     cam.position.set(0, CY, ZOOM);
     cam.lookAt(0, CY, 0);
+    // 对比渲染用：固定机位（主循环不再改 cam，所以设一次就生效）
+    window.__m3dCam = function (px, py, pz, tx, ty, tz) {
+      cam.position.set(px, py, pz);
+      cam.lookAt(tx || 0, ty || 0, tz || 0);
+    };
 
     /* 骨骼动画：模型带 idle / blink 就播（idle 常驻，blink 由 loop 按随机间隔触发）；
        现在的 mascot.glb 是纯静态网格，没有 clip，这一整段是空操作。 */
