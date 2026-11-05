@@ -261,6 +261,22 @@
       if (g.animations && g.animations.length) {
         st.mixer = new THREE.AnimationMixer(root);
         st.acts = {};
+        /* 每个 clip 都键满 25 根骨（含 lidL/lidR/jaw 的静止位）。three 的 normal 混合按权重
+           平均，idle 一直在播，于是 blink 只落下一半（实测眼皮停在瞳孔中线，眼窗红像素只少 57%）、
+           talk 的下巴也只张开一半。这两处必须由对应的 clip 独占：
+           先把别人手里的 lid / jaw 轨道删掉，眨眼和张口才是全量。 */
+        (function () {
+          var OWN = [['blink', /^lid[LR]\./], ['talk', /^jaw\./]];
+          for (var ci = 0; ci < g.animations.length; ci++) {
+            var cc = g.animations[ci];
+            cc.tracks = cc.tracks.filter(function (t) {
+              for (var k = 0; k < OWN.length; k++) {
+                if (OWN[k][0] !== cc.name && OWN[k][1].test(t.name)) return false;
+              }
+              return true;
+            });
+          }
+        })();
         for (var ai = 0; ai < g.animations.length; ai++) {
           var cl = g.animations[ai];
           if (cl.name === 'idle') { st.acts.idle = st.mixer.clipAction(cl); st.acts.idle.play(); }
