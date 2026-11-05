@@ -1453,54 +1453,147 @@ function pinVal(m, d) {
   const s = m[2] ? Number(v).toFixed(m[2]) : String(Math.round(v));
   return PINPCT[m[1]] ? s + '%' : s;
 }
+/* 钉住的详情卡：把这块面板背后的读数摊开 —— 主指标大字、最近 60 秒曲线、
+   族里其余读数、以及最近发生的事件。面板地纹不搬过来：那是装饰，放大之后
+   只占地方，看不出任何东西。 */
+const PINFO = {
+  SYSTEM:  { sub: '\u7cfb\u7edf',       k: 'cpu',     u: '%' },
+  GPU:     { sub: '\u663e\u5361',       k: 'vrampct', u: '%' },
+  CONTEXT: { sub: '\u4e0a\u4e0b\u6587', k: 'ctxpct',  u: '%' },
+  AGENTS:  { sub: '\u667a\u80fd\u4f53', k: 'agents',  u: '' },
+  INFER:   { sub: '\u63a8\u7406',       k: 'tps',     u: ' tok/s' }
+};
+const PEVC = { ok: 'rgba(150,240,190,.95)', err: 'rgba(255,120,140,.95)', tool: 'rgba(196,184,246,.95)', sys: 'rgba(168,180,198,.92)' };
+function pinDec(rows, k) { for (const m of rows) if (m[1] === k) return m[2]; return 0; }
+function pinNum(v, dec) {
+  if (v == null || !isFinite(v)) return '\u2014';
+  return dec ? Number(v).toFixed(dec) : String(Math.round(v));
+}
+/* 60 秒历史折线：窗口内归一，右上角标窗口峰值，左下角标窗口长度。 */
+function pinSpark(x, y, w, h, key) {
+  const H = (window.__zxHist ? window.__zxHist(key) : null) || [];
+  S.fillStyle = 'rgba(120,132,150,.16)'; S.fillRect(x, y + h, w, 1);
+  S.fillStyle = 'rgba(120,132,150,.09)'; S.fillRect(x, y, w, 1);
+  if (H.length < 2) {
+    S.fillStyle = 'rgba(150,160,178,.55)'; S.font = '500 8px ' + FONT;
+    S.fillText('\u91c7\u6837\u4e2d\u2026', x, y + h / 2 - 4);
+    return;
+  }
+  let mn = Infinity, mx = -Infinity;
+  for (const v of H) { if (isFinite(v)) { if (v < mn) mn = v; if (v > mx) mx = v; } }
+  if (!isFinite(mn)) return;
+  if (mx === 0 && mn === 0) {   // 一整段都是 0（没有任务在跑）：画一条基线 + 说明，别画出假的起伏
+    S.fillStyle = 'rgba(120,132,150,.28)';
+    for (let px = x; px < x + w; px += 4) S.fillRect(px, y + h - 1, 2, 1);
+    S.fillStyle = 'rgba(150,160,178,.6)'; S.font = '500 8px ' + FONT;
+    S.fillText('\u95f2\u7f6e \u00b7 \u6700\u8fd1 60 \u79d2\u6ca1\u6709\u8f93\u51fa', x, y + h / 2 - 4);
+    return;
+  }
+  if (mx - mn < 1e-6) mx = mn + 1;
+  const n = H.length, sp = w / Math.max(1, n - 1);
+  S.beginPath();
+  for (let i = 0; i < n; i++) {
+    const v = isFinite(H[i]) ? H[i] : mn;
+    const px = x + i * sp, py = y + h - ((v - mn) / (mx - mn)) * h;
+    if (i) S.lineTo(px, py); else S.moveTo(px, py);
+  }
+  S.strokeStyle = 'rgba(150,205,255,.85)'; S.lineWidth = 1; S.stroke();
+  const lv = isFinite(H[n - 1]) ? H[n - 1] : mn;
+  S.fillStyle = '#fff';
+  S.beginPath(); S.arc(x + (n - 1) * sp, y + h - ((lv - mn) / (mx - mn)) * h, 1.6, 0, 6.2832); S.fill();
+  S.fillStyle = 'rgba(150,160,178,.7)'; S.font = '500 7px ' + FONT; S.textAlign = 'left';
+  S.fillText('60s', x, y + h + 3);
+  S.textAlign = 'right';
+  S.fillText('max ' + pinNum(mx, 0), x + w, y + h + 3);
+  S.textAlign = 'left';
+}
 function drawPinCard() {
   if (!pinned) return;
-  /* 屏外的槽没进过视口，s.c 还不存在 —— 点它时按需渲一张，否则卡片上半部是空的。 */
-  if (!pinned.c && !pinned.__tried) { pinned.__tried = 1; try { renderSlot(pinned); } catch (e) {} }
   const fam = window.__zxFamAt ? window.__zxFamAt(pinned.a) : null;
   const d = window.__zxData ? window.__zxData() : null;
   const rows = fam ? fam.m : [];
-  /* 卡片正文第一块画的就是这个面板自己 —— 点哪块面板就放大哪块。
-     只列族读数的话，同族的面板点开长得一模一样，看不出点的是谁。 */
-  const band = RO - R, hh = pinned.hpx + 2;
-  const w = Math.min(340, Math.max(250, W * 0.30)), pad = 13, rh = 22;
-  const picW = w - pad * 2;
-  const picH = pinned.c ? Math.max(40, Math.min(148, picW * hh / Math.max(1, band))) : 0;
-  const h = pad * 2 + 20 + picH + (picH ? 10 : 0) + rows.length * rh;
-  const x = W - w - 22, y = Math.max(14, (H - h) * 0.5);
+  const meta = (fam && PINFO[fam.t]) || { sub: '', k: rows.length ? rows[0][1] : null, u: '' };
+  const evs = (d && d.ev && d.ev.length) ? d.ev.slice(-3).reverse() : [];
+
+  const w = Math.min(366, Math.max(286, W * 0.32)), pad = 13, rh = 21;
+  const bigH = 30, spH = 32, evH = evs.length ? 15 + evs.length * 13 : 0;
+  const h = pad * 2 + 16 + bigH + spH + 12 + rows.length * rh + (evH ? 10 + evH : 0);
+  const x = W - w - 22, y = Math.max(12, Math.min(H - h - 12, (H - h) * 0.5));
   S.save();
   S.setTransform(DPR, 0, 0, DPR, 0, 0);
   S.globalCompositeOperation = 'source-over'; S.globalAlpha = 1;
-  S.fillStyle = 'rgba(7,9,13,.88)'; S.fillRect(x, y, w, h);
+  S.fillStyle = 'rgba(7,9,13,.90)'; S.fillRect(x, y, w, h);
   S.strokeStyle = 'rgba(150,205,255,.40)'; S.lineWidth = 1; S.strokeRect(x + .5, y + .5, w - 1, h - 1);
   S.textBaseline = 'top'; S.textAlign = 'left';
-  S.fillStyle = 'rgba(175,218,255,.95)'; S.font = `700 10px ${FONT}`;
-  S.fillText(fam ? fam.t : 'PANEL', x + pad, y + pad + 1);
-  S.fillStyle = 'rgba(140,152,170,.8)'; S.font = `500 8px ${FONT}`; S.textAlign = 'right';
-  S.fillText('PINNED \u00b7 再点取消', x + w - pad, y + pad + 3);
+
+  /* 标题：族名 + 中文 + 关闭提示 */
+  S.fillStyle = 'rgba(175,218,255,.95)'; S.font = '700 10px ' + FONT;
+  S.fillText(fam ? fam.t : 'PANEL', x + pad, y + pad);
+  const tw = S.measureText(fam ? fam.t : 'PANEL').width;
+  if (meta.sub) { S.fillStyle = 'rgba(150,160,178,.75)'; S.font = '500 9px ' + FONT; S.fillText(meta.sub, x + pad + tw + 7, y + pad + 1); }
+  S.fillStyle = 'rgba(140,152,170,.8)'; S.font = '500 8px ' + FONT; S.textAlign = 'right';
+  S.fillText('\u518d\u70b9\u53d6\u6d88', x + w - pad, y + pad + 2);
   S.textAlign = 'left';
-  if (pinned.c && picH > 0) {                              // 面板本体，等比放大
-    S.save();
-    S.imageSmoothingEnabled = true; S.imageSmoothingQuality = 'high';
-    S.drawImage(pinned.c, x + pad, y + pad + 22, picW, picH);
-    S.strokeStyle = 'rgba(150,205,255,.14)'; S.lineWidth = 1;
-    S.strokeRect(x + pad + .5, y + pad + 22.5, picW - 1, picH - 1);
-    S.restore();
+
+  /* 主指标：这个族最该看的那个数 */
+  let yy = y + pad + 18;
+  if (meta.k) {
+    const dec = pinDec(rows, meta.k), v = d ? d[meta.k] : null;
+    const lbl = (rows.find(m => m[1] === meta.k) || [meta.k])[0];
+    S.fillStyle = 'rgba(150,160,178,.85)'; S.font = '500 8px ' + FONT;
+    S.fillText(lbl, x + pad, yy + 6);
+    const idle = (v == null || !isFinite(v)) && meta.k === 'tps';
+    S.fillStyle = idle ? 'rgba(170,182,200,.9)' : 'rgba(232,241,252,.98)';
+    S.font = (idle ? '700 15px ' : '700 24px ') + FONT; S.textAlign = 'right';
+    S.fillText(idle ? '\u95f2\u7f6e' : (pinNum(v, dec) + meta.u), x + w - pad, yy - (idle ? -4 : 3));
+    S.textAlign = 'left';
+    if (PINPCT[meta.k] && v != null && isFinite(v)) {
+      const bw = w - pad * 2;
+      S.fillStyle = 'rgba(120,132,150,.22)'; S.fillRect(x + pad, yy + bigH - 3, bw, 2);
+      S.fillStyle = 'rgba(150,205,255,.9)'; S.fillRect(x + pad, yy + bigH - 3, bw * Math.min(1, Math.max(0, v / 100)), 2);
+    }
+    yy += bigH;
   }
-  let yy = y + pad + 24 + picH + (picH ? 10 : 0);
+
+  /* 最近 60 秒 */
+  if (meta.k) pinSpark(x + pad, yy + 4, w - pad * 2, spH - 8, meta.k);
+  yy += spH + 10;
+
+  /* 族里其余读数（主指标已在上面，这里不重复） */
   for (const m of rows) {
-    S.fillStyle = 'rgba(150,160,178,.9)'; S.font = `500 9px ${FONT}`;
+    if (m[1] === meta.k) continue;
+    S.fillStyle = 'rgba(150,160,178,.9)'; S.font = '500 9px ' + FONT;
     S.fillText(m[0], x + pad, yy);
-    S.fillStyle = 'rgba(226,234,246,.96)'; S.font = `700 12px ${FONT}`; S.textAlign = 'right';
+    S.fillStyle = 'rgba(226,234,246,.96)'; S.font = '700 12px ' + FONT; S.textAlign = 'right';
     S.fillText(pinVal(m, d), x + w - pad, yy - 2);
     S.textAlign = 'left';
     const v = d ? d[m[1]] : null;
     if (PINPCT[m[1]] && v != null && isFinite(v)) {
-      const bx = x + pad, bw = w - pad * 2, by = yy + 15;
+      const bx = x + pad, bw = w - pad * 2, by = yy + 14;
       S.fillStyle = 'rgba(120,132,150,.22)'; S.fillRect(bx, by, bw, 1.5);
       S.fillStyle = 'rgba(150,205,255,.85)'; S.fillRect(bx, by, bw * Math.min(1, Math.max(0, v / 100)), 1.5);
     }
     yy += rh;
+  }
+
+  /* 最近三条事件：这块面板所在的族刚才做了什么 */
+  if (evs.length) {
+    yy += 6;
+    S.fillStyle = 'rgba(120,132,150,.35)'; S.fillRect(x + pad, yy - 4, w - pad * 2, 1);
+    S.fillStyle = 'rgba(140,152,170,.7)'; S.font = '500 8px ' + FONT;
+    S.fillText('\u6700\u8fd1\u4e8b\u4ef6', x + pad, yy);
+    yy += 15;
+    for (const e of evs) {
+      const t = String(e[0] || ''), kd = String(e[1] || 'sys'), msg = String(e[2] || '');
+      S.fillStyle = 'rgba(120,132,150,.85)'; S.font = '500 7px ' + FONT;
+      S.fillText(t, x + pad, yy + 1);
+      S.fillStyle = PEVC[kd] || PEVC.sys; S.font = '500 8px ' + FONT;
+      const room = w - pad * 2 - 46;
+      let cut = msg;
+      if (S.measureText(cut).width > room) { while (cut.length > 1 && S.measureText(cut + '\u2026').width > room) cut = cut.slice(0, -1); cut += '\u2026'; }
+      S.fillText(cut, x + pad + 40, yy);
+      yy += 13;
+    }
   }
   S.restore();
 }
