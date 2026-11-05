@@ -843,9 +843,54 @@ function flashSlotAt(ang) {
   if (best && bd < 0.08) best.flash = Math.max(best.flash, 0.8);
 }
 function updateRing(dt) {
+  if (drag) return;                       // 指针按着环时，自动节奏让位
+  if (hoverSlot) dt *= 0.15;              // 指针压住某个面板 → 环慢下来，便于读数
   if (rot.t < rot.dur) { rot.t += dt; ringRot = rot.from + (rot.to - rot.from) * rot.ease(Math.min(1, rot.t / rot.dur)); }
   else { rot.hold -= dt; ringRot += 0.02 * dt; }
 }
+/* ---------- pointer: drag the band, hover a panel ---------- */
+let drag = null, hoverSlot = null;
+function slotAt(px, py) {
+  const wx = (px - W / 2) / cam.z + cam.x, wy = (py - H / 2) / cam.z + cam.y;
+  const dx = wx - cx, dy = wy - cy, r = Math.hypot(dx, dy);
+  if (r < R || r > RO) return null;
+  const ang = Math.atan2(dy, dx);
+  for (const s of slots) if (Math.abs(normA(s.a + ringRot - ang)) < s.da / 2) return s;
+  return null;
+}
+function localPt(e) { const b = stage.getBoundingClientRect(); return { x: e.clientX - b.left, y: e.clientY - b.top }; }
+stage.addEventListener('pointerdown', e => {
+  const p = localPt(e);
+  drag = { x: e.clientX, rot: ringRot, moved: 0, slot: slotAt(p.x, p.y) };
+  rot.t = rot.dur = 1;                    // 掐掉正在跑的补间，交给指针
+  try { stage.setPointerCapture(e.pointerId); } catch (e0) {}
+  stage.style.cursor = 'grabbing';
+  e.preventDefault();
+});
+stage.addEventListener('pointermove', e => {
+  if (drag) {
+    const dx = e.clientX - drag.x;
+    drag.moved += Math.abs(dx);
+    const mid = R + (RO - R) * 0.42;
+    ringRot = drag.rot + dx / (Math.max(0.2, cam.z) * mid);   // 屏幕像素 → 弧度，跟手
+    return;
+  }
+  hoverSlot = slotAt(localPt(e).x, localPt(e).y);
+  stage.style.cursor = hoverSlot ? 'grab' : 'default';
+});
+function endDrag(e) {
+  if (!drag) return;
+  const s = drag.slot, moved = drag.moved;
+  drag = null;
+  rot.hold = 0.6;                         // 松手后先停一拍，再让节拍接管
+  stage.style.cursor = hoverSlot ? 'grab' : 'default';
+  try { stage.releasePointerCapture(e.pointerId); } catch (e0) {}
+  if (moved < 4 && s) s.flash = 1;        // 点一下：该面板整体亮起
+}
+stage.addEventListener('pointerup', endDrag);
+stage.addEventListener('pointercancel', endDrag);
+stage.addEventListener('pointerleave', () => { if (!drag) { hoverSlot = null; stage.style.cursor = 'default'; } });
+window.__haloDbg = () => ({ hover: hoverSlot ? slots.indexOf(hoverSlot) : -1, drag: !!drag, rot: +ringRot.toFixed(4), z: +cam.z.toFixed(2) });
 function buildCards() {
   slots = [];
   const band = RO - R, mid = R + band * 0.42;
@@ -1196,6 +1241,14 @@ function drawRing(dt) {
     const hh = s.hpx + 2;
     S.drawImage(s.c, R, -hh / 2, band, hh);
     if (s.flash > 0.02) { S.globalCompositeOperation = 'lighter'; S.globalAlpha = s.flash; S.drawImage(s.c, R, -hh / 2, band, hh); S.globalAlpha = 1; S.globalCompositeOperation = 'source-over'; }
+    if (s === hoverSlot) {                                   // 指针压住的面板：一层淡洗底 + 上下两条亮边
+      const blur = 0.10 + 0.05 * Math.sin(T * 5);
+      S.globalCompositeOperation = 'lighter';
+      S.fillStyle = '#cfe0ff'; S.globalAlpha = blur; S.fillRect(R, -hh / 2, band, hh);
+      S.globalAlpha = 0.22 + 0.16 * Math.sin(T * 5); S.drawImage(s.c, R, -hh / 2, band, hh);
+      S.globalAlpha = 0.55; S.fillRect(R, -hh / 2, band, 1); S.fillRect(R, hh / 2 - 1, band, 1);
+      S.globalAlpha = 1; S.globalCompositeOperation = 'source-over';
+    }
     S.restore();
   }
   // rulers & rim bands (all rotate with the ring)
@@ -1539,6 +1592,7 @@ function drawVal() {
   const x = cVal.x, w = cVal.w, h = cVal.h;
   x.clearRect(0, 0, w, h);
   const lw = 58, n = Math.floor((w - lw) / 2), names = ['MASS', 'STABILITY', 'RESIDUAL'];
+  if (!(n > 0)) return;                   // 宽度塌陷时 shift() 会在空数组上死循环
   if (rnd() < 0.01) valSpike = 1;
   valSpike *= 0.9;
   const vals = [Math.sin(T * 3) * 0.35 + Math.sin(T * 7.3) * 0.15 + gauss() * 0.06,
