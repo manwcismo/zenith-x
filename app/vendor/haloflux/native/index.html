@@ -371,8 +371,14 @@ function mkd(w, h, d) {
   c.width = Math.max(1, Math.ceil(w * d)); c.height = Math.max(1, Math.ceil(h * d));
   c.x = c.getContext('2d'); c.x.setTransform(d, 0, 0, d, 0, 0); return c;
 }
-function resizeStage() {
+let _rsW = -1, _rsH = -1, _rsD = -1, _rsK = -1;
+function resizeStage(force) {
   const r = stage.getBoundingClientRect();
+  /* 同尺寸的重复调用直接返回：这套几何（700 点网 + 4 层画布 + 光晕层）重建一次很贵，
+     而桥接脚本在开头 2 秒里会调 resizeAll() 六次（0/150/450/1000/2000ms + fonts.ready），
+     每次尺寸都没变，却把整棵场景重建六遍 —— 实测这就是父页面掉帧的来源。 */
+  if (!force && _rsW > 0 && Math.abs(r.width - _rsW) < 1 && Math.abs(r.height - _rsH) < 1 &&
+      Math.abs(DPR - _rsD) < 0.02 && Math.abs(C.ringWidth - _rsK) < 1e-6) return;
   W = r.width; H = r.height;
   stage.width = W * DPR; stage.height = H * DPR;
   cx = W * 0.07; cy = H * 0.5;
@@ -389,6 +395,7 @@ function resizeStage() {
   runners = []; for (let i = 0; i < C.runnerCount; i++) runners.push(newRunner(true));
   comets = []; pulses = [];
   buildShots();
+  _rsW = W; _rsH = H; _rsD = DPR; _rsK = C.ringWidth;
 }
 
 /* ---------- inner web ---------- */
@@ -1434,7 +1441,14 @@ let rzT, ready = false, started = false;
 function resizeAll() {
   const r = stage.getBoundingClientRect();
   if (r.width < 20 || r.height < 20) { ready = false; return; }
-  DPR = Math.min(window.devicePixelRatio || 1, 2); resizeStage(); resizePanels(); ready = true;
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  /* 首帧就按驾驶舱给的像素预算算 DPR：否则先按全分辨率建一遍、再被 halo.px 逼着重建一遍，
+     两次开销一样，父页面就要掉两次帧。?px= 由父页面按当前画质档带进来。 */
+  if (window.__zxMaxPx > 0) {
+    const need = Math.sqrt(window.__zxMaxPx / Math.max(1, r.width * r.height));
+    if (isFinite(need) && need > 0) DPR = Math.max(0.6, Math.min(DPR, need));
+  }
+  resizeStage(); resizePanels(); ready = true;
   if (!started) { started = true; last = performance.now(); requestAnimationFrame(frame); }
 }
 const origFrame = frame;
@@ -1646,6 +1660,10 @@ html,body{overflow:hidden;background:#06070a}
   var Q=new URLSearchParams(location.search);
   function num(k,d){var v=parseFloat(Q.get(k));return isFinite(v)?v:d}
   function boo(k,d){var v=Q.get(k);return v==null?d:(v!=='0'&&v!=='false')}
+  // 像素预算（画布背面 DPR 上限）：必须在第一帧建场景之前生效，见主脚本里的 resizeAll
+  window.__zxMaxPx = Math.max(0, num('px', 0));
+  // 预热只要把场景建起来，不需要真的画：先冻住，等驾驶舱打开再醒
+  window.__wpPaused = boo('paused', false);
   var P={
     preset:(Q.get('preset')||'MINE').toUpperCase(),
     tempo:num('tempo',0.45), ringSpeed:num('ringSpeed',0.12),
@@ -1967,6 +1985,13 @@ html,body{overflow:hidden;background:#06070a}
       if(isFinite(n)&&n>50000){ ZXMAXPX=n; zxBudget(); }
       return ZXMAXPX;
     },
+    /* 解除预算、按屏满分辨率重建：预热阶段用很小的预算把场景搭起来（那一下会拖住父页面），
+       驾驶舱真打开时再回到全画质。ZXMAXPX 给一个大值是为了让 zxBudget() 直接早退，
+       否则它会按 0 预算把我们刚设好的 DPR 重新压回下限。 */
+    full:function(){
+      try{ window.__zxMaxPx=0; ZXMAXPX=1e9; DPR=Math.min(window.devicePixelRatio||1,2); resizeAll(); }catch(e){}
+      return DPR;
+    },
     /* 自检用：真实帧率 / 画布像素数 / 当前 DPR */
     perf:function(){
       var px=0;
@@ -2000,6 +2025,7 @@ html,body{overflow:hidden;background:#06070a}
     else if(d.type==='halo.fit')window.HALOFLUX.fit();
     else if(d.type==='halo.cap')window.HALOFLUX.cap(d.value);
     else if(d.type==='halo.px')window.HALOFLUX.px(d.value);
+    else if(d.type==='halo.full')window.HALOFLUX.full();
     else if(d.type==='halo.ping'){try{(e.source||window.parent).postMessage({type:'halo.ready'},'*')}catch(err){}}
   });
   try{window.parent.postMessage({type:'halo.ready'},'*')}catch(e){}

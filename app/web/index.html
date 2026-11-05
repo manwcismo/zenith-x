@@ -7001,6 +7001,8 @@ function ckHaloInit(){
         CK.haloOK=true;
         // 之前因为没握手上而被跳过的唤醒 / 数据推送，在这里补上
         ckHaloApplyQ(); ckHaloWake(2200); ckHaloData(true); ckHaloPush(true);
+        // 驾驶舱已经开着才谈得上画质；预热阶段是小预算搭的，这里补回满分辨率
+        if(CK.on){ try{ ckHaloSend('halo.full') }catch(e){} }
       }
     });
   }
@@ -7014,17 +7016,31 @@ function ckHaloInit(){
       ckHaloApplyQ();
       // 先醒 2.5 秒：环按真实尺寸铺好、面板用真读数重画一遍，之后没任务才冻住
       ckHaloWake(2500); ckHaloData(true); ckHaloPush(true);
+      if(CK.on){ try{ ckHaloSend('halo.full') }catch(e){} }
     },150);
   };
   // 跨站加载：localhost 与 127.0.0.1 是两个 site，iframe 会落到独立渲染进程里。
   // HALOFLUX 建环是同步跑在主线程的（实测 0.5~1.5s），同源 iframe 会把这 1 秒直接压在我们的主线程上。
+  // px 必须随加载一起给：原生第一帧就按这个预算算 DPR，否则它会先按全分辨率建一遍、
+  // 再被 halo.px 逼着重建一遍。预热用小预算是因为 native 建场景要分配画布，
+  // 按满分辨率分配会在 GPU 侧拖住 400~550ms（实测 px=60000 时启动零掉帧），
+  // 驾驶舱真打开时再由 halo.full 补回满画质。
+  var HALO_WARM_PX=60000;
   fr.src=haloOrigin()+'/haloflux/native/index.html?ui=0&bgm=0&camera=1&scan=1&preset=MINE'
+        +'&px='+HALO_WARM_PX+'&v=5&paused=1'
         +'&tempo=0.4&ringSpeed=0.06&glow=0.5&beamGlow=0.8&camZoom=0.6';
   box.classList.add('halo-on');
 }
 /* 让 HALOFLUX 醒 ms 毫秒：换尺寸 / 换数据之后，得给它几帧把面板重画出来。
    握手还没完成（haloOK=false）时先只记时间，等 halo.ready 回来再补发。 */
 function ckHaloWake(ms){
+  // 预热阶段（驾驶舱没开）一律不醒：建场景那 7ms 就够，醒着每帧都在烧 GPU，
+  // 实测预热后 2.2 秒的绘制窗口正是启动掉帧的来源。
+  if(CK.haloWarm && !CK.on){
+    CK.haloWake=0;
+    if(!CK.haloPaused){CK.haloPaused=true;ckHaloSend('halo.pause',true)}
+    return;
+  }
   CK.haloWake=performance.now()+(ms||1600);
   if(!CK.haloOK)return;
   if(CK.haloPaused){CK.haloPaused=false;ckHaloSend('halo.pause',false)}
@@ -7363,6 +7379,7 @@ function cockpitToggle(on){
     ckHudInit();
     if(!CK.raf)CK.raf=requestAnimationFrame(ckLoop);
     ckHaloInit();
+    try{ ckHaloSend('halo.full') }catch(e){}
     if(!CK.feed.length)ckEvent('sys','空闲中 · 等待任务');
   }else{
     clearInterval(CK.pollT); CK.pollT=0;
