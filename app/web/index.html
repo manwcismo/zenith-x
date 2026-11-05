@@ -6789,7 +6789,9 @@ function ckCodeRender(){
   }
   box.classList.remove('idle'); box.__ph='';
   var tail=CK.live.slice(-620);
-  var caret=(CK.tick%24<14)?'<em>▌</em>':'';
+  /* 光标做平滑呼吸，不再 24 帧硬闪 */
+  var pulse=0.30+0.70*(0.5+0.5*Math.sin(CK.tick*0.22));
+  var caret='<em style="opacity:'+pulse.toFixed(2)+'">▌</em>';
   box.innerHTML='<div>'+String(tail).replace(/</g,'&lt;')+caret+'</div>';
   box.scrollTop=box.scrollHeight;
 }
