@@ -37656,14 +37656,9 @@ body.zx5.zx-calm .zx-mascot-rig{transform:none !important}
       S.tries = 0;
       S.timer = setInterval(function () {
         S.tries++;
-        var st = null;
-        try { st = f.contentWindow && f.contentWindow.__state } catch (e) {}
-        var ok = !!(st && st.ready);
-        var bad = !!(st && st.failed) || S.tries > 75;   // 约 15s：4.4MB 本地取模型够用了
-        if (ok || bad) {
+        if (S.tries > 75) {          // 约 15s：4.4MB 本地取模型够用了
           clearInterval(S.timer); S.timer = null;
-          if (ok) markReady();
-          else fail(st && st.failed ? st.failed : 'timeout');
+          fail('timeout');
         }
       }, 200);
     }
@@ -37674,7 +37669,7 @@ body.zx5.zx-calm .zx-mascot-rig{transform:none !important}
     var start3d = function () {
       if (S.stage !== stage || S.box !== box) return;   // 期间换过落点或已 teardown
       hide2d(box);
-      fr.src = '/vendor/mascot3d.html?w=' + wh[0] + '&h=' + wh[1] +
+      fr.src = haloOrigin() + '/vendor/mascot3d.html?w=' + wh[0] + '&h=' + wh[1] +
                '&fov=30&pad=1.02&model=/models/mascot.glb';
       stage.appendChild(fr);
       box.insertBefore(stage, box.firstChild);
@@ -37873,9 +37868,17 @@ body.zx5.zx-calm .zx-mascot-rig{transform:none !important}
       window.sendMessage = w2;
     })();
 
-    // 被戳：头顶气泡回嘴（两个落点共用）
+    // 3D 页现在跨站加载，ready / failed 只能靠消息；必须认来源，否则任何站点都能把吉祥物打回 2D
     window.addEventListener('message', function (e) {
       var d = e.data || {};
+      if (d.t === 'mascot3d-ready' || d.t === 'mascot3d-failed') {
+        if (!e.source || !S.frame || e.source !== S.frame.contentWindow) return;
+        if (e.origin !== haloOrigin()) return;
+        try { if (S.timer) { clearInterval(S.timer); S.timer = null } } catch (e2) {}
+        if (d.t === 'mascot3d-ready') markReady();
+        else fail(d.err || 'failed');
+        return;
+      }
       if (d.t !== 'mascot3d-poked') return;
       try {
         var b = bubbleEl(true);

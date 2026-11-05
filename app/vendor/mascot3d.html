@@ -220,8 +220,13 @@
 
     st.morphs = Object.keys(morph).length;
     st.ready = true;
+    // 跨站加载后父页面读不到 window.__state，改用消息上报（父页按 e.source + origin 认领）
+    try { parent.postMessage({ t: 'mascot3d-ready' }, '*') } catch (e0) {}
     loop();
-  }, undefined, function (e) { st.failed = String((e && e.message) || e); });
+  }, undefined, function (e) {
+    st.failed = String((e && e.message) || e);
+    try { parent.postMessage({ t: 'mascot3d-failed', err: st.failed }, '*') } catch (e0) {}
+  });
 
   function loop() {
     requestAnimationFrame(function (now) {
