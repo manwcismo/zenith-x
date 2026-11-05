@@ -7018,8 +7018,7 @@ function ckHaloInit(){
   };
   // 跨站加载：localhost 与 127.0.0.1 是两个 site，iframe 会落到独立渲染进程里。
   // HALOFLUX 建环是同步跑在主线程的（实测 0.5~1.5s），同源 iframe 会把这 1 秒直接压在我们的主线程上。
-  var _haloHost=(location.hostname==='127.0.0.1')?'localhost':(location.hostname==='localhost'?'127.0.0.1':location.hostname);
-  fr.src=location.protocol+'//'+_haloHost+(location.port?(':'+location.port):'')+'/haloflux/native/index.html?ui=0&bgm=0&camera=1&scan=1&preset=MINE'
+  fr.src=haloOrigin()+'/haloflux/native/index.html?ui=0&bgm=0&camera=1&scan=1&preset=MINE'
         +'&tempo=0.4&ringSpeed=0.06&glow=0.5&beamGlow=0.8&camZoom=0.6';
   box.classList.add('halo-on');
 }
@@ -7396,8 +7395,14 @@ document.addEventListener('keydown',function(e){
 document.addEventListener('mousemove',function(){ if(CK&&CK.imm)ckImmBtnTouch(); });
 /* ---- 背景视觉层 HALOFLUX（第三方单文件 Canvas 效果，iframe 隔离加载） ----
    开关关掉时直接卸载 iframe，不让它继续跑动画偷算力。 */
+/* 跨站加载：localhost 与 127.0.0.1 是两个 site，iframe 会落到独立渲染进程里。
+   HALOFLUX 首帧要同步建画布/建环（实测 0.5~1.5s），同源 iframe 会把这段直接压在我们的主线程上。 */
+function haloOrigin(){
+  const h=(location.hostname==='127.0.0.1')?'localhost':(location.hostname==='localhost'?'127.0.0.1':location.hostname);
+  return location.protocol+'//'+h+(location.port?(':'+location.port):'');
+}
 function haloUrl(){
-  return '/haloflux/lab.html?embed=1'
+  return haloOrigin()+'/haloflux/lab.html?embed=1'
     +'&ui='+(settings.haloPanels?'1':'0')
     +'&bgm='+(settings.haloBgm?'1':'0')
     +'&fps='+(parseInt(settings.haloFps,10)||0);

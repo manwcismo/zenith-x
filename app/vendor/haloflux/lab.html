@@ -1383,6 +1383,8 @@ function drawVal() {
   const x = cVal.x, w = cVal.w, h = cVal.h;
   x.clearRect(0, 0, w, h);
   const lw = 58, n = Math.floor((w - lw) / 2), names = ['MASS', 'STABILITY', 'RESIDUAL'];
+  // 面板收起时 w 会塌到 0，n 变成负数；下面 while(length > n) 就永远退不出去（死循环）
+  if (!(n > 0)) return;
   if (rnd() < 0.01) valSpike = 1;
   valSpike *= 0.9;
   const vals = [Math.sin(T * 3) * 0.35 + Math.sin(T * 7.3) * 0.15 + gauss() * 0.06,
