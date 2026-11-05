@@ -1760,7 +1760,21 @@ def run_server(host=None, port=None):
         host = "127.0.0.1"
     port = port or CFG["ui_port"]
     ThreadingHTTPServer.allow_reuse_address = False  # Windows 下禁止第二个实例偷绑同端口
-    server = ThreadingHTTPServer((host, port), Handler)
+    # 端口暂时被上一个实例占着时不要直接放弃：窗口已经指向这个地址，
+    # 绑定失败只会让 WebView2 永久停在"127.0.0.1 拒绝连接"。
+    # 先原地等它腾出来（重启时通常 1~2 秒），真的被别的程序占了就慢慢重试。
+    server = None
+    t0 = time.time()
+    while server is None:
+        try:
+            server = ThreadingHTTPServer((host, port), Handler)
+        except OSError as e:
+            if time.time() - t0 < 10:
+                print(f"[端口] {port} 暂不可用（{e}），等待前一个实例退出…", flush=True)
+                time.sleep(0.25)
+            else:
+                print(f"[端口] {port} 被占用（{e}），继续等待释放…", flush=True)
+                time.sleep(2.0)
     print(f"[网页版] ZENITH-X 已启动：http://{host}:{port}", flush=True)
     server.serve_forever()
 
