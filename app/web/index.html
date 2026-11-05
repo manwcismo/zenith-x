@@ -12482,7 +12482,7 @@ async function sendMessage(forcedText){
       for(const k in sa)SIDE_EFFECT_TOOLS[k]=1;}
     // ---------- 工具调用：执行用户确认过的工具，再把结果回灌给模型 ----------
     if(toolAgg.length&&!g.aborted){
-      if(genLive(g)){const c=$('#streamCaret');if(c)c.remove()}
+      if(genLive(g)){const c=(g.aiD&&g.aiD.querySelector('#streamCaret'));if(c)c.remove()}
       // 原生模式发 tool_calls 结构；Hermes 模式发纯文本 <tool_call>，两种历史都自洽
       pushAssistantToolTurn(reqMsgs,g.text,toolAgg);
       for(const call of toolAgg){
@@ -12687,7 +12687,7 @@ async function sendMessage(forcedText){
     g.queue=g.text;renderChunk();
     // 整条消息彻底结束：驾驶舱强制收尾回 IDLE（多轮智能体里可能停在 TOOL/DONE）
     try{if(CK&&CK.phase!=='IDLE')ckEnd(null,false)}catch(e){}
-    if(genLive(g)){const caret=$('#streamCaret');if(caret)caret.remove()}
+    if(genLive(g)){const caret=(g.aiD&&g.aiD.querySelector('#streamCaret'));if(caret)caret.remove()}
     const finalMsg=g.msg;
     if(finalMsg){
       // 保存时把思考过程一并写入（与原有 <think> 标记格式保持一致）
@@ -12708,7 +12708,7 @@ async function sendMessage(forcedText){
       LS.set('zx_stats',stats);saveSessions();
       // 只有当前正显示这个会话时才动 DOM，否则等切回来由 renderCurrentSession 补上
       if(genLive(g)){
-        const caret2=$('#streamCaret');if(caret2)caret2.remove();
+        const caret2=(g.aiD&&g.aiD.querySelector('#streamCaret'));if(caret2)caret2.remove();
         finalMsg.content=sanitizeOut(finalMsg.content);
         g.text=sanitizeOut(g.text);
         if(g.aiD.__zxFast){g.aiD.__zxFast=false;g.aiD.__zxPlain=null;g.aiD.__zxMd=null;g.aiD.__zxStable=''}
@@ -35423,12 +35423,16 @@ body.zx5 .msg img:hover{
       dragging = true; sx = e.clientX - LB.x; sy = e.clientY - LB.y;
       img.style.cursor = 'grabbing';
     });
-    doc.addEventListener('mousemove', function (e) {
+    /* 这两个监听挂在 document 上，必须跟着灯箱一起摘：
+       以前它们永远留着，并且闭包持有已经移除的 <img>，每开一次灯箱就漏一对。 */
+    el._lbMove = function (e) {
       if (!dragging) return;
       LB.x = e.clientX - sx; LB.y = e.clientY - sy;
       lbApply();
-    });
-    doc.addEventListener('mouseup', function () { dragging = false; img.style.cursor = ''; });
+    };
+    el._lbUp = function () { dragging = false; img.style.cursor = ''; };
+    doc.addEventListener('mousemove', el._lbMove);
+    doc.addEventListener('mouseup', el._lbUp);
 
     // 底部按钮
     el.querySelector('[data-a="zoom"]').addEventListener('click', function () {
@@ -35481,6 +35485,7 @@ body.zx5 .msg img:hover{
     if (LB.el) {
       LB.el.classList.add('closing');
       if (LB.el._lbEsc) doc.removeEventListener('keydown', LB.el._lbEsc);
+      if (LB.el._lbMove) { doc.removeEventListener('mousemove', LB.el._lbMove); doc.removeEventListener('mouseup', LB.el._lbUp); }
       setTimeout(function () { if (LB.el) LB.el.remove(); LB.el = null; }, 180);
     }
   }
