@@ -1989,7 +1989,7 @@ html,body{overflow:hidden;background:#06070a}
        驾驶舱真打开时再回到全画质。ZXMAXPX 给一个大值是为了让 zxBudget() 直接早退，
        否则它会按 0 预算把我们刚设好的 DPR 重新压回下限。 */
     full:function(){
-      try{ window.__zxMaxPx=0; ZXMAXPX=1e9; DPR=Math.min(window.devicePixelRatio||1,2); resizeAll(); }catch(e){}
+      try{ window.__wpPaused=false; window.__zxMaxPx=0; ZXMAXPX=1e9; DPR=Math.min(window.devicePixelRatio||1,2); resizeAll(); }catch(e){}
       return DPR;
     },
     /* 自检用：真实帧率 / 画布像素数 / 当前 DPR */

@@ -6955,7 +6955,8 @@ function ckHaloWarm(){
   // 建完就冻住：后台不该烧任何一帧
   var n=0, iv=setInterval(function(){
     n++;
-    try{ ckHaloSend('halo.pause',true) }catch(e){}
+    if(CK.on){ clearInterval(iv); return }
+    ckHaloPause(true);
     if(n>=12)clearInterval(iv);
   },300);
 }
@@ -7031,6 +7032,14 @@ function ckHaloInit(){
         +'&tempo=0.4&ringSpeed=0.06&glow=0.5&beamGlow=0.8&camZoom=0.6';
   box.classList.add('halo-on');
 }
+/* 暂停开关只有这一个入口：以前预热那条定时器直接发 halo.pause 而不更新 CK.haloPaused，
+   于是原生冻住了、父页面却以为它还醒着，打开驾驶舱后谁也不再发 pause=false —— 整块黑掉。 */
+function ckHaloPause(v){
+  v=!!v;
+  if(CK.haloPaused===v)return;
+  CK.haloPaused=v;
+  try{ ckHaloSend('halo.pause',v) }catch(e){}
+}
 /* 让 HALOFLUX 醒 ms 毫秒：换尺寸 / 换数据之后，得给它几帧把面板重画出来。
    握手还没完成（haloOK=false）时先只记时间，等 halo.ready 回来再补发。 */
 function ckHaloWake(ms){
@@ -7038,12 +7047,12 @@ function ckHaloWake(ms){
   // 实测预热后 2.2 秒的绘制窗口正是启动掉帧的来源。
   if(CK.haloWarm && !CK.on){
     CK.haloWake=0;
-    if(!CK.haloPaused){CK.haloPaused=true;ckHaloSend('halo.pause',true)}
+    ckHaloPause(true);
     return;
   }
   CK.haloWake=performance.now()+(ms||1600);
   if(!CK.haloOK)return;
-  if(CK.haloPaused){CK.haloPaused=false;ckHaloSend('halo.pause',false)}
+  ckHaloPause(false);
 }
 /* 帧率上限：有任务 30fps 足够（原来 60），待机压到 10fps。
    这是给它装刹车 —— 满屏 1410x845 的全屏重画，60fps 根本扛不住。 */
@@ -7061,7 +7070,7 @@ function ckHaloPush(force){
   // 空闲：不再整帧冻死（之前那样看着就是"卡在一帧上"），
   // 改成极慢的待机转速 + 10fps 帧率上限 —— 还在动，但几乎不烧显卡。
   if(CK.phase==='IDLE'){
-    if(CK.haloPaused){CK.haloPaused=false;ckHaloSend('halo.pause',false)}
+    ckHaloPause(false);
     ckHaloCap(10);
     var n2=performance.now();
     if(!force&&n2-_haloT<380)return;
@@ -7070,7 +7079,7 @@ function ckHaloPush(force){
     return;
   }
   ckHaloCap(haloQCap());
-  if(CK.haloPaused){CK.haloPaused=false;ckHaloSend('halo.pause',false)}
+  ckHaloPause(false);
   var now=performance.now();
   if(!force&&now-_haloT<380)return;
   _haloT=now;
@@ -7380,13 +7389,14 @@ function cockpitToggle(on){
     if(!CK.raf)CK.raf=requestAnimationFrame(ckLoop);
     ckHaloInit();
     try{ ckHaloSend('halo.full') }catch(e){}
+    ckHaloPause(false);
     if(!CK.feed.length)ckEvent('sys','空闲中 · 等待任务');
   }else{
     clearInterval(CK.pollT); CK.pollT=0;
     // 退出驾驶舱时顺手把满屏收掉，下次进来是标准布局
     try{ckImmerse(false)}catch(e){}
     // 关掉驾驶舱就把原生 HALOFLUX 也暂停，别让它在后台继续烧 GPU
-    ckHaloSend('halo.pause',true);
+    ckHaloPause(true);
     // 预热过：关掉时改成"隐藏但保留布局"，下次打开不用重建那 250ms
     if(CK.haloWarm)el.classList.add('ck-warm');
   }
