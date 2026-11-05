@@ -179,7 +179,10 @@
             toon.emissiveIntensity = 0.10;
           }
           o.material = toon;
+          /* 蒙皮网格的描边必须同样是 SkinnedMesh，否则那层壳停在绑定姿态上，
+             头一转就多出一个黑色的影子人。带动画的模型直接不描边。 */
           try {
+            if (o.isSkinnedMesh) throw 0;
             var outline = new THREE.Mesh(o.geometry, new THREE.MeshBasicMaterial({
               color: 0x140d14, side: THREE.BackSide
             }));
@@ -228,6 +231,48 @@
     cam.position.set(0, CY, ZOOM);
     cam.lookAt(0, CY, 0);
 
+    /* 骨骼动画：模型带 idle / blink 就播（idle 常驻，blink 由 loop 按随机间隔触发）；
+       现在的 mascot.glb 是纯静态网格，没有 clip，这一整段是空操作。 */
+    try {
+      if (g.animations && g.animations.length) {
+        st.mixer = new THREE.AnimationMixer(root);
+        st.acts = {};
+        for (var ai = 0; ai < g.animations.length; ai++) {
+          var cl = g.animations[ai];
+          if (cl.name === 'idle') { st.acts.idle = st.mixer.clipAction(cl); st.acts.idle.play(); }
+          if (cl.name === 'blink') {
+            st.acts.blink = st.mixer.clipAction(cl);
+            st.acts.blink.setLoop(THREE.LoopOnce, 1);
+            st.acts.blink.clampWhenFinished = true;
+          }
+        }
+        st.clips = g.animations.map(function (c) { return c.name + ':' + (+c.duration).toFixed(2); }).join(',');
+      }
+    } catch (e5) {}
+    window.__m3dMeshes = function () {
+      var out = [];
+      if (!root) return out;
+      root.updateMatrixWorld(true);
+      root.traverse(function (o) {
+        if (!o.isMesh || o.__isOutline) return;
+        var b = new THREE.Box3().setFromObject(o);
+        var c = new THREE.Vector3(), s = new THREE.Vector3();
+        b.getCenter(c); b.getSize(s);
+        out.push({ n: o.name || '?', sk: !!o.isSkinnedMesh,
+          mat: (o.material && o.material.color) ? '#' + o.material.color.getHexString() : '-',
+          c: [+c.x.toFixed(2), +c.y.toFixed(2), +c.z.toFixed(2)],
+          s: [+s.x.toFixed(2), +s.y.toFixed(2), +s.z.toFixed(2)],
+          vis: o.visible });
+      });
+      return out;
+    };
+    window.__m3d = function () {
+      return { clips: st.clips || '', mixer: !!st.mixer, blink: !!(st.acts && st.acts.blink),
+               t: st.mixer ? +st.mixer.time.toFixed(2) : 0,
+               blinkOn: !!(st.acts && st.acts.blink && st.acts.blink.isRunning()),
+               morphs: st.morphs, frames: st.frames, ready: !!st.ready };
+    };
+
     st.morphs = Object.keys(morph).length;
     st.ready = true;
     // 跨站加载后父页面读不到 window.__state，改用消息上报（父页按 e.source + origin 认领）
@@ -254,6 +299,21 @@
       var gap = busy ? 0 : 33;
       if (gap && now - (st.lastDraw || 0) < gap) return loop();
       st.lastDraw = now;
+
+      /* 骨骼动画推进：没有 mixer 时整段跳过 */
+      if (st.mixer) {
+        st.prevT = (st.prevT == null) ? t : st.prevT;
+        var dtS = Math.min(0.12, Math.max(0, t - st.prevT));
+        st.prevT = t;
+        st.mixer.update(dtS);
+        if (st.acts.blink) {
+          st.nextBlink = (st.nextBlink == null ? 2 : st.nextBlink) - dtS;
+          if (st.nextBlink <= 0) {
+            st.nextBlink = 2.6 + Math.random() * 3.4;
+            try { st.acts.blink.reset().play(); } catch (e6) {}
+          }
+        }
+      }
 
       ptr.x += (ptr.tx - ptr.x) * 0.10;
       ptr.y += (ptr.ty - ptr.y) * 0.10;
