@@ -1233,20 +1233,37 @@ class RoutesMixin:
             return self._json({"error": str(e)}, 400)
         return self._json({"ok": True, "url": url})
 
+    # 这四个的 body 是参数表，函数内部直接 p.get(...)：以前把 _read_json() 原样传下去，
+    # 数组/字符串体会 AttributeError 变 500；数字字段写坏（"steps":"abc"）会 ValueError 变 500。
+    def _media_body(self):
+        return self._read_obj()
+
     def _p_api_sd_txt2img(self, path):
-        return self._json(_ZX.media_service.sd_txt2img(self._read_json()))
+        try:
+            return self._json(_ZX.media_service.sd_txt2img(self._media_body()))
+        except (TypeError, ValueError) as e:
+            return self._json({"ok": False, "error": "参数不合法: %s" % e}, 400)
 
     def _p_api_sd_img2img(self, path):
-        return self._json(_ZX.media_service.sd_img2img(self._read_json()))
+        try:
+            return self._json(_ZX.media_service.sd_img2img(self._media_body()))
+        except (TypeError, ValueError) as e:
+            return self._json({"ok": False, "error": "参数不合法: %s" % e}, 400)
 
     def _p_api_sd_info(self, path):
         return self._json(_ZX.media_service.sd_info())
 
     def _p_api_comfy_t2v(self, path):
-        return self._json(_ZX.media_service.comfy_queue("t2v", self._read_json()))
+        try:
+            return self._json(_ZX.media_service.comfy_queue("t2v", self._media_body()))
+        except (TypeError, ValueError) as e:
+            return self._json({"ok": False, "error": "参数不合法: %s" % e}, 400)
 
     def _p_api_comfy_i2v(self, path):
-        return self._json(_ZX.media_service.comfy_queue("i2v", self._read_json()))
+        try:
+            return self._json(_ZX.media_service.comfy_queue("i2v", self._media_body()))
+        except (TypeError, ValueError) as e:
+            return self._json({"ok": False, "error": "参数不合法: %s" % e}, 400)
 
     def _p_api_comfy_poll_prefix(self, path):
         pid = path.rsplit('/', 1)[-1]

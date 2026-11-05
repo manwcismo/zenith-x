@@ -18,10 +18,17 @@ class FaceCam:
         self.running = False
         self.frame = None
         self.lock = threading.Lock()
+        # 开关串行化：/api/face/cam 与 /api/face/cam/stop 可能同时到，
+        # 两次 close() 会在同一个 VideoCapture 上 release 两次，读线程也可能读到已释放的句柄。
+        self.cl = threading.Lock()
         self.err = ""
         self.opened_at = 0.0
 
     def open(self):
+        with self.cl:
+            return self._open_locked()
+
+    def _open_locked(self):
         if self.running:
             return True
         for backend in (cv2.CAP_DSHOW, cv2.CAP_MSMF, cv2.CAP_ANY):
@@ -45,8 +52,11 @@ class FaceCam:
 
     def _loop(self):
         while self.running:
+            cap = self.cap
+            if cap is None:
+                break
             try:
-                ok, fr = self.cap.read()
+                ok, fr = cap.read()
             except Exception:
                 ok, fr = False, None
             if not ok or fr is None:
@@ -77,6 +87,10 @@ class FaceCam:
             return ""
 
     def close(self):
+        with self.cl:
+            self._close_locked()
+
+    def _close_locked(self):
         self.running = False
         if self.thread:
             try:
