@@ -1826,7 +1826,7 @@ body.scrolled .top-bar{box-shadow:0 6px 20px rgba(0,0,0,.22)}
       <canvas id="ckRef"></canvas>
     </div>
   </div>
-  <div class="ck-hint">没有任务时这里就是死的 —— 每一个数字、每一条曲线都来自本机的真实读数。</div>
+  <div class="ck-hint">没有任务时这里就是死的 —— 环上的数字取自本机每秒采样（CPU / 显存 / 上下文 / tok/s）。</div>
 </div>
 <iframe id="haloLayer" class="halo-layer" src="" frameborder="0" scrolling="no" allow="autoplay" title="haloflux"></iframe>
 <!-- 登录门：没有有效登录态时盖住整个界面 -->
@@ -7001,7 +7001,7 @@ function ckHaloInit(){
         if(CK.haloTo){clearTimeout(CK.haloTo);CK.haloTo=0}
         CK.haloOK=true;
         // 之前因为没握手上而被跳过的唤醒 / 数据推送，在这里补上
-        ckHaloApplyQ(); ckHaloWake(2200); ckHaloData(true); ckHaloPush(true);
+        ckHaloApplyQ(); ckHaloWake(2200); ckHaloData(true); ckHaloPush(true); ckHaloFeed();
         // 驾驶舱已经开着才谈得上画质；预热阶段是小预算搭的，这里补回满分辨率
         if(CK.on){ try{ ckHaloSend('halo.full') }catch(e){} }
       }
@@ -7016,7 +7016,7 @@ function ckHaloInit(){
       // 先把当前画质档（帧率上限 + 像素预算）推过去，再喂真读数
       ckHaloApplyQ();
       // 先醒 2.5 秒：环按真实尺寸铺好、面板用真读数重画一遍，之后没任务才冻住
-      ckHaloWake(2500); ckHaloData(true); ckHaloPush(true);
+      ckHaloWake(2500); ckHaloData(true); ckHaloPush(true); ckHaloFeed();
       if(CK.on){ try{ ckHaloSend('halo.full') }catch(e){} }
     },150);
   };
@@ -7062,6 +7062,34 @@ function ckHaloCap(fps){
   if(fps===_haloCap)return;
   _haloCap=fps;
   ckHaloSend('halo.cap',fps);
+}
+/* 把本机真实读数喂进环上那些微面板：native 侧 HALOFLUX.data() 会按"位数相同"
+   把装饰数字替换成这些值（标题也从 METHOD/DIFF FIELD 换成 CPU/VRAM/CTX 之类）。
+   没有这一发，整圈数字都是 Math.random 抽的。 */
+function ckHaloFeed(){
+  if(!CK.haloOK)return;
+  var s=CK.snap||{}, g=s.gpu||{};
+  var ctxMax=parseInt(s.ctx_size,10)||0;
+  var nA=0; try{ nA=(typeof agents!=='undefined'&&agents)?agents.length:0 }catch(e){}
+  try{
+    ckHaloSend('halo.data',{
+      cpu:(s.cpu_pct!=null)?Math.round(s.cpu_pct):null,
+      ram:(s.ram_pct!=null)?Math.round(s.ram_pct):null,
+      memgb:(s.ram_used_gb>0)?Math.round(s.ram_used_gb*10)/10:null,
+      gpu:(g.util!=null)?Math.round(g.util):null,
+      vram:(g.used>0)?Math.round(g.used):null,
+      vrampct:(g.total>0)?Math.round(g.used/g.total*100):null,
+      gputemp:(g.temp!=null)?Math.round(g.temp):null,
+      tps:(CK.tps>0.05)?Math.round(CK.tps*10)/10:null,
+      ttfb:(CK.ttfb>0)?Math.round(CK.ttfb):null,
+      tokens:CK.tokens||0,
+      tools:CK.toolCalls||0,
+      agents:nA,
+      ctx:CK.ctxUsed||0,
+      ctxmax:ctxMax,
+      ctxpct:(ctxMax>0)?Math.round((CK.ctxUsed||0)/ctxMax*100):null
+    });
+  }catch(e){}
 }
 /* 把真实状态翻译成 HALOFLUX 的参数：空闲=几乎停转，跑起来=转速/辉光跟着 tok/s 走 */
 var _haloT=0;
@@ -7364,6 +7392,7 @@ function ckPoll(){
     if(CK.hw.length>60)CK.hw.shift();
     ckRenderStats();
     try{ ckHudData() }catch(e){}
+    try{ ckHaloFeed() }catch(e){}
   }).catch(function(){});
   // 知识库条目数：30 秒拉一次就够，不必每秒打扰后端
   var now=Date.now();
