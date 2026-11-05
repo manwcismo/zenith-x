@@ -2510,6 +2510,12 @@ var ZXEV = [], ZXEVI = 0;   // 真事件流（驾驶舱的 CK.feed），code 面
      ================================================================ */
   var ZXMAXPX = 700000;            // 舞台总像素上限（≈1000x700）
   var ZXMINDPR = 0.6;              // 再低就糊得看不清了，宁可掉帧也不往下压
+  /* 全画质是分档补上去的（见 full()）：先出的这一档要够看清，后面的档在空闲时补。
+     每档 [占满画质像素的比例, 延时毫秒]；0 表示立刻。
+     用比例而不是绝对像素：舞台尺寸随窗口变（实测 440k~930k CSS 像素都见过），
+     写死的绝对预算在小窗下会直接等于满画质，分档就白分了。 */
+  var ZX_FULL_STEPS = [[0.45, 600], [1, 2600]];
+  var _zxFullTok = 0;              // 画质档被改过就作废还没跑到的升级步骤
   var _capMs = 0, _lastRun = 0;
   var _perf = {drawn:0, skipped:0, fps:0, last:0};
   var _ra0 = (typeof resizeAll === 'function') ? resizeAll : null;
@@ -2529,6 +2535,24 @@ var ZXEV = [], ZXEVI = 0;   // 真事件流（驾驶舱的 CK.feed），code 面
       //   而且它内部又会走包装层 → 无限递归。resizeStage 只按当前 DPR 重建画布。
       if (typeof resizeStage === 'function') resizeStage();
     } catch (e) {}
+  }
+  /* 按像素预算算 DPR 并重建舞台画布 —— 只动画布背面，场景坐标 W/H 不变、构图原样。
+     zxBudget 只会往下压；补画质是往上走，所以单独开这一条。 */
+  function zxApplyPx(budget) {
+    try {
+      var r = stage.getBoundingClientRect();
+      if (r.width < 20 || r.height < 20) return 0;
+      /* __zxMaxPx 一定要跟着改：resizeAll 会按它重算 DPR，
+         打开驾驶舱时布局一变、ResizeObserver 就调 resizeAll，
+         不写这个值，刚压下去的档位会立刻被拉回满分辨率（实测就是这样白做的）。 */
+      window.__zxMaxPx = budget;
+      var nd = Math.min(window.devicePixelRatio || 1, Math.sqrt(budget / Math.max(1, r.width * r.height)));
+      nd = Math.max(ZXMINDPR, Math.min(2, nd));
+      if (Math.abs(nd - DPR) <= 0.02) return DPR;
+      DPR = nd;
+      if (typeof resizeStage === 'function') resizeStage();
+      return DPR;
+    } catch (e) { return DPR; }
   }
   try {
     resizeAll = function () { if (_ra0) _ra0(); zxBudget(); };
@@ -2679,14 +2703,45 @@ var ZXEV = [], ZXEVI = 0;   // 真事件流（驾驶舱的 CK.feed），code 面
     /* 像素预算：舞台总像素上限（超过就压 DPR）。画质档往下调时这个是主力。 */
     px:function(v){
       var n=parseFloat(v);
-      if(isFinite(n)&&n>50000){ ZXMAXPX=n; zxBudget(); }
+      if(isFinite(n)&&n>50000){ ZXMAXPX=n; _zxFullTok++; zxBudget(); }
       return ZXMAXPX;
     },
-    /* 解除预算、按屏满分辨率重建：预热阶段用很小的预算把场景搭起来（那一下会拖住父页面），
-       驾驶舱真打开时再回到全画质。ZXMAXPX 给一个大值是为了让 zxBudget() 直接早退，
-       否则它会按 0 预算把我们刚设好的 DPR 重新压回下限。 */
+    /* 解除预算、回到全画质：预热阶段按小预算把场景搭起来（那一下会拖住父页面），
+       驾驶舱真打开时再补回满画质。
+
+       ★ 不能一步跳满（实测 2026-11-05，1686x550 舞台）：
+         预热 DPR 0.6（37.4 万像素）→ 打开瞬间 1.5（234 万像素），
+         iframe 里连掉 917 / 586 / 408 ms，父页面首帧卡 926 ms，看着像点了没反应。
+       现在打开这一下什么都不重建（预热画布尺寸本来就等于打开后的尺寸），
+       0.6 s / 2.6 s 两个点各补一次：实测 103 ms + 230 ms，且不再压住点击那一下。
+       中途父页面改画质档（halo.px）会把 _zxFullTok 推走，没跑到的档自动作废。 */
     full:function(){
-      try{ window.__wpPaused=false; window.__zxMaxPx=0; ZXMAXPX=1e9; DPR=Math.min(window.devicePixelRatio||1,2); resizeAll(); }catch(e){}
+      try{
+        window.__wpPaused=false; window.__zxMaxPx=0; ZXMAXPX=1e9;
+        var tok=++_zxFullTok;
+        var r=stage.getBoundingClientRect();
+        var maxDpr=Math.min(window.devicePixelRatio||1,2);
+        var fullPx=Math.max(50000, r.width*r.height*maxDpr*maxDpr);
+        var step=function(frac){ zxApplyPx(fullPx*frac); };
+        /* 关掉再开：已经是满画质，直接确认一下就返回，别把画质打回低档再升一次 */
+        if (DPR >= maxDpr - 0.02) { step(1); return DPR; }
+        /* 预算先钉在低档：打开驾驶舱会改布局，ResizeObserver 跟着调 resizeAll，
+           不钉住它就会按满分辨率重建（等于白分档）。 */
+        window.__zxMaxPx = fullPx * ZX_FULL_STEPS[0][0];
+        ZX_FULL_STEPS.forEach(function(st, i){
+          if (!i) return;
+          setTimeout(function(){
+            if (tok !== _zxFullTok) return;
+            (function tryStep(left){
+              if (tok !== _zxFullTok) return;
+              /* 钉着面板时别重建：buildCards() 会把 pinned 清成 null，卡片会莫名消失，
+                 而且 200 ms 的重建正好卡在用户看卡片的时刻。等 2 秒再看，最多等三轮。 */
+              if (pinned) { if (left > 0) setTimeout(function(){ tryStep(left - 1) }, 2000); return; }
+              step(st[0]);
+            })(3);
+          }, st[1]);
+        });
+      }catch(e){}
       return DPR;
     },
     /* 自检用：真实帧率 / 画布像素数 / 当前 DPR */
