@@ -1293,10 +1293,17 @@ body.ck-imm #winbar,body.ck-imm #wbG,body.ck-imm #wbR,body.ck-imm #wbB{display:n
 .ck-float.off{opacity:0}
 .ck-float:hover{border-color:#3a4049;color:#c9ccd3}
 /* 主视觉三栏 */
-.ck-main{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1.55fr .85fr;gap:8px;padding:8px 10px}
+.ck-main{flex:1;min-height:0;display:grid;grid-template-columns:1fr;grid-template-rows:1fr;gap:8px;padding:8px 10px;
+  /* 两侧面板删掉后这里不再放东西：铺一层和下方面板同款的细网格，免得看着像漏了 */
+  background-image:
+    linear-gradient(90deg,rgba(255,255,255,.018) 1px,transparent 1px),
+    linear-gradient(180deg,rgba(255,255,255,.018) 1px,transparent 1px);
+  background-size:14px 14px}
 .ck-viz{position:relative;border:1px solid #191c23;background:#07080b;overflow:hidden;min-width:0}
 .ck-viz canvas{display:block;width:100%;height:100%}
-.ck-viz-c{background:radial-gradient(120% 90% at 50% 120%,#0d0f15,#06070a 72%)}
+.ck-viz-c{background:radial-gradient(120% 90% at 50% 120%,#0d0f15,#06070a 72%);
+  /* 两边那两块面板删了。环按原来的长宽比居中，窗口再宽环也不会被拉成 panoram 条 */
+  aspect-ratio:1.9;height:100%;width:auto;max-width:100%;justify-self:center}
 /* 原生 HALOFLUX：铺满整个中栏，不吃鼠标事件（驾驶舱自己的文字浮在上层） */
 /* 画质靠"降内部分辨率 + CSS 放大"：iframe 的布局尺寸缩到 100%/hres，
    再由 transform 放回原尺寸。像素数按平方下降（0.7 → 只有 49%），
@@ -1768,10 +1775,6 @@ body.scrolled .top-bar{box-shadow:0 6px 20px rgba(0,0,0,.22)}
     </div>
   </div>
   <div class="ck-main">
-    <div class="ck-viz">
-      <canvas id="ckNet"></canvas>
-      <div class="ck-viz-t">REASONING FIELD<span class="ck-viz-r" id="ckPhase">IDLE</span></div>
-    </div>
     <div class="ck-viz ck-viz-c">
       <!-- 原生的 HALOFLUX（https://github.com/Ryder191/haloflux 的壁纸版），
            一行渲染代码都没改，只是用真实指标去调它的 tempo / ringSpeed / glow。 -->
@@ -1784,10 +1787,6 @@ body.scrolled .top-bar{box-shadow:0 6px 20px rgba(0,0,0,.22)}
       </div>
       <div class="ck-code" id="ckCode"></div>
       <div class="ck-viz-t">TOKEN STREAM<span class="ck-viz-r" id="ckTps">0.0 tok/s</span></div>
-    </div>
-    <div class="ck-viz">
-      <canvas id="ckSpeed"></canvas>
-      <div class="ck-viz-t">THROUGHPUT BEAM<span class="ck-viz-r" id="ckBeam">0</span></div>
     </div>
   </div>
   <button class="ck-float" id="ckImmExit" onclick="ckImmerse(false)">✕ 退出满屏 · ESC</button>
