@@ -356,6 +356,8 @@ function updateCam(dt) {
     cam.y = camFrom.y + (nxt.y - camFrom.y) * e;
     if (shotT >= dur) { shotI = (shotI + 1) % shots.length; camPhase = 'hold'; shotT = 0; }
   }
+  if (zoomBase) cam.z = zoomBase;   // 用户滚过轮：推近由滚轮说了算，自动序列只负责平移
+  else if (zBlend < 1) { zBlend = Math.min(1, zBlend + dt / 0.6); cam.z = zHold + (cam.z - zHold) * zBlend; }
   clampCam();
 }
 function camT(ctx, d) { ctx.setTransform(d * cam.z, 0, 0, d * cam.z, d * (W / 2 - cam.x * cam.z), d * (H / 2 - cam.y * cam.z)); }
@@ -852,6 +854,8 @@ function updateRing(dt) {
 let drag = null, hoverSlot = null, pinned = null;
 /* 指针自己的镜头：滚轮推近、指针视差。每帧在镜头序列之上重算，不累积 */
 let userZ = 1, parX = 0, parY = 0, parXs = 0, parYs = 0;
+let zoomBase = 0;   // 滚轮接管那一刻的自动推近量；非 0 = 镜头推近归用户，自动序列别再改 z
+let zHold = 0, zBlend = 1;   // 交还镜头时的一小段过渡，避免 z 一步跳回自动序列
 function applyUserCam() {
   parXs += (parX - parXs) * 0.10; parYs += (parY - parYs) * 0.10;
   cam.z = Math.max(0.7, Math.min(3.0, cam.z * userZ));
@@ -861,7 +865,9 @@ function applyUserCam() {
 stage.addEventListener('wheel', e => {
   e.preventDefault();
   const k = e.deltaY > 0 ? 1 / 1.09 : 1.09;
+  if (!zoomBase) zoomBase = Math.max(0.7, Math.min(3, cam.z / userZ));   // 冻在滚轮接手那一刻的取景
   userZ = Math.max(0.75, Math.min(2.4, userZ * k));
+  if (Math.abs(userZ - 1) < 0.012) { userZ = 1; zHold = cam.z; zBlend = 0; zoomBase = 0; }   // 回到 1:1 就把镜头还给自动序列（带 0.6s 过渡）
 }, { passive: false });
 function slotAt(px, py) {
   const wx = (px - W / 2) / cam.z + cam.x, wy = (py - H / 2) / cam.z + cam.y;
@@ -914,6 +920,7 @@ stage.addEventListener('pointerleave', () => { if (!drag) { hoverSlot = null; st
 window.__haloDbg = () => ({ hover: hoverSlot ? slots.indexOf(hoverSlot) : -1, drag: !!drag, rot: +ringRot.toFixed(4), z: +cam.z.toFixed(2), pin: pinned ? slots.indexOf(pinned) : -1, zoom: +userZ.toFixed(3), par: [+parXs.toFixed(1), +parYs.toFixed(1)], parRaw: [+parX.toFixed(1), +parY.toFixed(1)], cx: +cam.x.toFixed(1), cz: +cam.z.toFixed(2) });
 function buildCards() {
   slots = [];
+  pinned = null;
   const band = RO - R, mid = R + band * 0.42;
   let a = 0;
   while (a < TAU - 0.03) {
@@ -1448,11 +1455,18 @@ function pinVal(m, d) {
 }
 function drawPinCard() {
   if (!pinned) return;
+  /* 屏外的槽没进过视口，s.c 还不存在 —— 点它时按需渲一张，否则卡片上半部是空的。 */
+  if (!pinned.c && !pinned.__tried) { pinned.__tried = 1; try { renderSlot(pinned); } catch (e) {} }
   const fam = window.__zxFamAt ? window.__zxFamAt(pinned.a) : null;
   const d = window.__zxData ? window.__zxData() : null;
   const rows = fam ? fam.m : [];
-  const w = Math.min(330, Math.max(230, W * 0.30)), pad = 13, rh = 24;
-  const h = pad * 2 + 20 + rows.length * rh;
+  /* 卡片正文第一块画的就是这个面板自己 —— 点哪块面板就放大哪块。
+     只列族读数的话，同族的面板点开长得一模一样，看不出点的是谁。 */
+  const band = RO - R, hh = pinned.hpx + 2;
+  const w = Math.min(340, Math.max(250, W * 0.30)), pad = 13, rh = 22;
+  const picW = w - pad * 2;
+  const picH = pinned.c ? Math.max(40, Math.min(148, picW * hh / Math.max(1, band))) : 0;
+  const h = pad * 2 + 20 + picH + (picH ? 10 : 0) + rows.length * rh;
   const x = W - w - 22, y = Math.max(14, (H - h) * 0.5);
   S.save();
   S.setTransform(DPR, 0, 0, DPR, 0, 0);
@@ -1465,7 +1479,15 @@ function drawPinCard() {
   S.fillStyle = 'rgba(140,152,170,.8)'; S.font = `500 8px ${FONT}`; S.textAlign = 'right';
   S.fillText('PINNED \u00b7 再点取消', x + w - pad, y + pad + 3);
   S.textAlign = 'left';
-  let yy = y + pad + 24;
+  if (pinned.c && picH > 0) {                              // 面板本体，等比放大
+    S.save();
+    S.imageSmoothingEnabled = true; S.imageSmoothingQuality = 'high';
+    S.drawImage(pinned.c, x + pad, y + pad + 22, picW, picH);
+    S.strokeStyle = 'rgba(150,205,255,.14)'; S.lineWidth = 1;
+    S.strokeRect(x + pad + .5, y + pad + 22.5, picW - 1, picH - 1);
+    S.restore();
+  }
+  let yy = y + pad + 24 + picH + (picH ? 10 : 0);
   for (const m of rows) {
     S.fillStyle = 'rgba(150,160,178,.9)'; S.font = `500 9px ${FONT}`;
     S.fillText(m[0], x + pad, yy);
