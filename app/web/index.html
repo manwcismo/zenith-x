@@ -6960,7 +6960,9 @@ function ckHaloWarm(){
   },300);
 }
 /* 启动后 2.4 秒把原生 HALOFLUX 预热好（顶层调度，不依赖任何打开动作）。
-   拖到那时候是因为首屏要先抢到线程；2.4 秒后用户还在看对话，感觉不到。 */
+   拖到那时候是因为首屏要先抢到线程；2.4 秒后用户还在看对话，感觉不到。
+   注意：建环那 0.5~1.5 秒是同步跑在渲染主线程上的，所以 #ckHalo 必须跨站加载
+   （见 ckHaloInit 里的 location.hostname 分支），否则 2.4 秒这一下会把整窗冻住。 */
 setTimeout(function(){ try{ ckHaloWarm() }catch(e){} }, 2400);
 function ckHaloInit(){
   var box=document.querySelector('.ck-viz-c'); if(!box)return;
@@ -7014,7 +7016,10 @@ function ckHaloInit(){
       ckHaloWake(2500); ckHaloData(true); ckHaloPush(true);
     },150);
   };
-  fr.src='/haloflux/native/index.html?ui=0&bgm=0&camera=1&scan=1&preset=MINE'
+  // 跨站加载：localhost 与 127.0.0.1 是两个 site，iframe 会落到独立渲染进程里。
+  // HALOFLUX 建环是同步跑在主线程的（实测 0.5~1.5s），同源 iframe 会把这 1 秒直接压在我们的主线程上。
+  var _haloHost=(location.hostname==='127.0.0.1')?'localhost':(location.hostname==='localhost'?'127.0.0.1':location.hostname);
+  fr.src=location.protocol+'//'+_haloHost+(location.port?(':'+location.port):'')+'/haloflux/native/index.html?ui=0&bgm=0&camera=1&scan=1&preset=MINE'
         +'&tempo=0.4&ringSpeed=0.06&glow=0.5&beamGlow=0.8&camZoom=0.6';
   box.classList.add('halo-on');
 }
