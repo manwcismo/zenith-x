@@ -1580,7 +1580,9 @@ function drawPinCard() {
 
   const w = Math.min(366, Math.max(292, W * 0.32)), pad = 13, rh = 19;
   const bigH = 30, spH = 30, rowH = 4 * rh, tokH = 27;
-  let h = pad * 2 + 16 + bigH + spH + 6 + rowH + 9 + tokH + (last ? 16 : 0);
+  const ext0 = (window.__zxExt ? window.__zxExt(key) : null);
+  const extH = ext0 ? 13 + 2 * rh : 0;
+  let h = pad * 2 + 16 + bigH + spH + 6 + rowH + (extH ? extH + 9 : 0) + 9 + tokH + (last ? 16 : 0);
   if (withEv) h += 12 + 14 + evs.length * 13;
   if (h > H - 20) h = H - 20;
   const x = W - w - 22, y = Math.max(12, Math.min(H - h - 12, (H - h) * 0.5));
@@ -1631,6 +1633,31 @@ function drawPinCard() {
     S.fillText(v == null ? '—' : (pinNum(v, dec) + (isPct ? '%' : '')), x + w - pad, yy - 2);
     S.textAlign = 'left';
     yy += rh;
+  }
+
+  /* 10 分钟极值：60 秒曲线看不出"这十分钟里最高到过多少、多久之前" */
+  if (ext0) {
+    const ago = function (s) { return s < 90 ? (Math.max(0, s) + 's') : (Math.round(s / 60) + 'm'); };
+    yy += 9;
+    S.fillStyle = 'rgba(120,132,150,.35)'; S.fillRect(x + pad, yy - 5, w - pad * 2, 1);
+    S.fillStyle = 'rgba(140,152,170,.7)'; S.font = '500 8px ' + FONT;
+    S.fillText('10 分钟 · ' + ext0.n + ' 样本', x + pad, yy);
+    S.fillStyle = 'rgba(150,160,178,.75)'; S.font = '500 7px ' + FONT; S.textAlign = 'right';
+    S.fillText('已记录 ' + (ext0.span < 90 ? ext0.span + 's' : Math.round(ext0.span / 60) + 'm'), x + w - pad, yy + 1);
+    S.textAlign = 'left';
+    yy += 13;
+    for (let i = 0; i < 2; i++) {
+      const isMax = i === 1;
+      const v = isMax ? ext0.mx : ext0.mn, age = isMax ? ext0.mxAge : ext0.mnAge;
+      S.fillStyle = 'rgba(150,160,178,.88)'; S.font = '500 9px ' + FONT;
+      S.fillText(isMax ? '10m MAX' : '10m MIN', x + pad, yy);
+      S.fillStyle = 'rgba(210,224,242,.95)'; S.font = '700 11px ' + FONT; S.textAlign = 'right';
+      S.fillText(pinNum(v, dec) + (isPct ? '%' : ''), x + w - pad, yy - 1);
+      S.fillStyle = 'rgba(140,152,170,.8)'; S.font = '500 8px ' + FONT;
+      S.fillText(age < 2 ? '刚刚' : (ago(age) + '前'), x + w - pad - 62, yy);
+      S.textAlign = 'left';
+      yy += rh;
+    }
   }
 
   /* tokens 用量：每根柱一秒 */
@@ -2271,6 +2298,8 @@ var ZXEV = [], ZXEVI = 0;   // 真事件流（驾驶舱的 CK.feed），code 面
   var ZXF = null, ZXFOK = [], ZXROW = 0, ZXCUR = null, ZXCURY = -1e9, ZXPAIR = [];
   /* 每秒一个采样攒成历史，曲线和柱状图画的就是它，不是随机游走 */
   var ZXHIS = {}, ZXHISN = 60, ZXHIS_AT = 0;
+  /* 曲线只要 60 秒，但"这十分钟最高到过多少、什么时候"要另一个更长的窗口 */
+  var ZXLONG = {}, ZXLONGN = 660;
   function zxIsHead(s) { return ZXHEAD.indexOf(s) >= 0; }
   /* 临时换掉面板标题：曲线/柱状图画哪个指标，标题就写哪个 */
   function zxTitle(txt, fn) {
@@ -2282,6 +2311,22 @@ var ZXEV = [], ZXEVI = 0;   // 真事件流（驾驶舱的 CK.feed），code 面
   window.__zxTitle = zxTitle;
   window.__zxHist = function (k) { return ZXHIS[k] || null; };
   window.__zxHistAt = function () { return ZXHIS_AT; };
+  /* 10 分钟窗口的极值与它们发生的时刻（秒级，"多久以前"由调用方算） */
+  window.__zxExt = function (k) {
+    var q = ZXLONG[k] || [];
+    if (!q.length) return null;
+    var mn = null, mx = null, now = Date.now();
+    for (var i = 0; i < q.length; i++) {
+      var e = q[i];
+      if (mn === null || e.v < mn.v) mn = e;
+      if (mx === null || e.v > mx.v) mx = e;
+    }
+    return {
+      n: q.length, span: Math.round((now - q[0].t) / 1000),
+      mn: mn.v, mnAge: Math.round((now - mn.t) / 1000),
+      mx: mx.v, mxAge: Math.round((now - mx.t) / 1000)
+    };
+  };
   window.__zxData = function () { return ZXD; };
   window.__zxCharts = { spark: 0, bars: 0, wave: 0, gauge: 0, ev: 0, kv: 0, prog: 0, grid: 0, matrix: 0 };
   /* 钉住卡读的是槽自己的指标（renderSlot 包装器把它挂在 s.__zx 上），
@@ -2579,6 +2624,8 @@ var ZXEV = [], ZXEVI = 0;   // 真事件流（驾驶舱的 CK.feed），code 面
           if(hv==null||typeof hv!=='number'||!isFinite(hv)){ if(hk==='tps'||hk==='ttfb') hv=0; else continue; }
           var a3=ZXHIS[hk]||(ZXHIS[hk]=[]);
           a3.push(hv); if(a3.length>ZXHISN)a3.shift();
+          var q3=ZXLONG[hk]||(ZXLONG[hk]=[]);
+          q3.push({ t: Date.now(), v: hv }); if(q3.length>ZXLONGN)q3.shift();
         }
         ZXHIS_AT=(typeof performance!=='undefined'&&performance.now)?performance.now():Date.now();
       }catch(e3){}
