@@ -1725,11 +1725,37 @@ html,body{overflow:hidden;background:#06070a}
   var ZXHEAD = ['CPU', 'GPU', 'MEM', 'VRAM', 'TOK/S', 'TTFB', 'CTX', 'TOOLS', 'AGENTS', 'TEMP',
     'KV CACHE', 'DECODE', 'PREFILL', 'BATCH', 'THREADS', 'SAMPLE', 'LOAD', 'MODEL',
     'DECK', 'INFER', 'STREAM', 'CTX/SIZE'];
-  var ZXKEYS = ['cpu', 'gpu', 'ram', 'vram', 'tps', 'tok', 'ctx', 'ttfb', 'tool', 'agnt',
-    'temp', 'kb', 'ctxp', 'memgb', 'thrd', 'btch', 'load', 'cache', 'step', 'dtok'];
+  /* 行标签就是指标名：同一个面板里的行从同一族里取，标签写什么数值就是什么 */
+  var ZXKEYS = ['CPU %', 'GPU %', 'MEM %', 'VRAM MB', 'TOK/S', 'TTFB MS', 'CTX TOK', 'TOOLS',
+    'AGENTS', 'GPU C', 'MEM GB', 'VRAM %', 'CTX %', 'CTX MAX', 'TOKENS', 'LOAD', 'CACHE', 'STEP'];
   var ZXCODE = ['llm.gen', 'kv.load', 'ctx.trim', 'sample()', 'detok()', 'emit()', 'eos?',
     'tmp.smp', 'kv.pack', 'n.batch', 'gpu.sync', 'tokenize', 'decode()', 'n_threads',
     'ctxpct', 'tok/s', 'ttfb', 'vram.mb', 'cpu%', 'PASS', 'OK', '->', '==', 'ref#kb', 'ctx<max'];
+  /* 族 -> 指标：面板按角度绑定一个族，族里的行轮流取指标，
+     标签和数值出自同一条 [标签, 字段, 小数位]。 */
+  var ZXFAM = [
+    { t: 'SYSTEM',  m: [['CPU %', 'cpu', 0], ['MEM %', 'ram', 0], ['MEM GB', 'memgb', 1]] },
+    { t: 'GPU',     m: [['GPU %', 'gpu', 0], ['VRAM MB', 'vram', 0], ['GPU C', 'gputemp', 0], ['VRAM %', 'vrampct', 0]] },
+    { t: 'CONTEXT', m: [['CTX TOK', 'ctx', 0], ['CTX MAX', 'ctxmax', 0], ['CTX %', 'ctxpct', 0]] },
+    { t: 'AGENTS',  m: [['AGENTS', 'agents', 0], ['TOOLS', 'tools', 0], ['TOKENS', 'tokens', 0]] },
+    { t: 'INFER',   m: [['TOK/S', 'tps', 1], ['TTFB MS', 'ttfb', 0], ['CTX MAX', 'ctxmax', 0], ['TOKENS', 'tokens', 0]] }
+  ];
+  var ZXF = null, ZXFOK = [], ZXROW = 0, ZXCUR = null, ZXCURY = -1e9, ZXPAIR = [];
+  function zxIsHead(s) { return ZXHEAD.indexOf(s) >= 0; }
+  /* 真读数按目标文字的位数/小数位/百分号排版，版面宽度不变 */
+  function zxFmt(tok, m) {
+    var v = ZXD ? ZXD[m[1]] : null;
+    if (v == null || !isFinite(v)) return null;
+    var mm = /^(\d+)(?:\.(\d+))?(%)?$/.exec(tok);
+    if (!mm && !/^[\d.]+e[+-]\d+$/i.test(tok)) return null;
+    // 常规形状就跟它的位数走（版面宽度不变）；科学计数这类
+    // 换成指标自己的小数位 —— 绑定了的行绝不能退回随机值
+    // 小数位不超过指标本身的精度：CPU 53 不会写成 53.000
+    var k = mm ? Math.min(mm[2] ? mm[2].length : 0, m[2]) : m[2];
+    var out = (k === 0) ? String(Math.round(v)) : Number(v).toFixed(k);
+    if (mm && mm[3]) out += '%';
+    return out;
+  }
   function zxAdd(L, v, k, pct) {
     if (v == null || !isFinite(v)) return;
     var s = (k == null ? String(Math.round(v)) : v.toFixed(k)) + (pct ? '%' : '');
@@ -1770,6 +1796,23 @@ html,body{overflow:hidden;background:#06070a}
       if (!(ZXD && ZXD.tps > 0.05)) return null;
       return (1 / ZXD.tps).toExponential(1);
     }
+    // 面板已绑定族时，连没有行标签的散数也只从本族指标里取，
+    // 免得 AGENTS 面板里蹦出 9509 这种属于显存的四位数。
+    if (ZXF && ZXD) {
+      var cand = [], i0;
+      for (i0 = 0; i0 < ZXFOK.length; i0++) {
+        var mv = ZXD[ZXFOK[i0][1]];
+        if (mv == null || !isFinite(mv) || mv === 0) continue;  // 0 只出现在它自己那一行，不拿去填散数
+        var fv0 = zxFmt(tok, ZXFOK[i0]);
+        if (fv0 != null) cand.push({ s: fv0, sc: Math.abs(fv0.length - tok.length) });
+      }
+      if (!cand.length) return null;   // 本族没有可用读数就保持原样，绝不跨族借数
+      cand.sort(function (a, b) { return a.sc - b.sc });
+      var b0 = cand[0].sc, ex0 = [];
+      for (i0 = 0; i0 < cand.length && cand[i0].sc === b0; i0++) ex0.push(cand[i0].s);
+      ZXSEL = (ZXSEL + 1) % ex0.length;
+      return ex0[ZXSEL];
+    }
     var P = zxPool(); if (!P.length) return null;
     var m = /^(\d+)(?:\.(\d+))?(%)?$/.exec(tok);
     if (!m) return null;
@@ -1795,8 +1838,22 @@ html,body{overflow:hidden;background:#06070a}
     try {
       var _rs = renderSlot;
       renderSlot = function (s) {
-        var o = ZXON; ZXON = !!(ZXD && s);
-        try { return _rs.call(this, s) } finally { ZXON = o }
+        var o = ZXON, of = ZXF, orow = ZXROW, oc = ZXCUR;
+        ZXON = !!(ZXD && s);
+        if (ZXON) {
+          var T = 6.283185307179586, a = ((s.a % T) + T) % T;
+          ZXF = ZXFAM[Math.floor(a / (T / ZXFAM.length)) % ZXFAM.length];
+          ZXROW = 0; ZXCUR = null;
+          // 只给有读数的指标发行标签：模型没跑时 TOK/S、TTFB 是 null，
+          // 这种行不该出现 —— 否则标签写着 TTFB、数值却是随机的。
+          ZXFOK = [];
+          for (var i0b = 0; i0b < ZXF.m.length; i0b++) {
+            var vv = ZXD[ZXF.m[i0b][1]];
+            if (vv != null && isFinite(vv)) ZXFOK.push(ZXF.m[i0b]);
+          }
+          if (!ZXFOK.length) ZXFOK = ZXF.m.slice();
+        }
+        try { return _rs.call(this, s) } finally { ZXON = o; ZXF = of; ZXROW = orow; ZXCUR = oc }
       };
     } catch (e) { ZXHOOK = -1 }
     try {
@@ -1808,10 +1865,26 @@ html,body{overflow:hidden;background:#06070a}
       var _ft = CanvasRenderingContext2D.prototype.fillText;
       CanvasRenderingContext2D.prototype.fillText = function (t, x, y, mw) {
         if (ZXON) {
-          var v = zxPick(String(t));
+          var s0 = String(t), v = null, done = false;
+          if (ZXF) {
+            if (zxIsHead(s0)) { v = ZXF.t; done = true; }
+            else if (ZXKEYS.indexOf(s0) >= 0) {
+              ZXCUR = ZXFOK[ZXROW % ZXFOK.length]; ZXROW++; ZXCURY = y;
+              v = ZXCUR[0]; done = true;
+            } else if (ZXCUR && Math.abs(y - ZXCURY) < 3.6) {
+              var fv = zxFmt(s0, ZXCUR);
+              if (fv != null) {
+                v = fv; done = true;
+                if (ZXPAIR.length > 40) ZXPAIR.shift();
+                ZXPAIR.push(ZXCUR[0] + '=' + fv);
+                ZXCUR = null;
+              }
+            }
+          }
+          if (!done) v = zxPick(s0);
           if (v != null) {
             if (ZXLOG.length > 60) ZXLOG.shift();
-            ZXLOG.push(String(t) + '>' + v);
+            ZXLOG.push(s0 + '>' + v);
             t = v; ZXN++;
           }
         }
@@ -1956,6 +2029,7 @@ html,body{overflow:hidden;background:#06070a}
     fit:function(){try{if(typeof resizeAll==='function')resizeAll()}catch(e){}},
     /* 自检用：钩子装上没有、替换了几个数 */
     zxstat:function(){return {hook:ZXHOOK,subs:ZXN,has:!!ZXD,log:ZXLOG.slice(-14),
+      rows:ZXPAIR.slice(-12),
       head:(function(){try{return HEAD.slice(0,3).join(',')}catch(e){return 'ERR:'+e.message}})(),
       keys:(function(){try{return KEYS.slice(0,3).join(',')}catch(e){return 'ERR:'+e.message}})(),
       d:(ZXD?{cpu:ZXD.cpu,gpu:ZXD.gpu,ram:ZXD.ram,tps:ZXD.tps,tokens:ZXD.tokens,
