@@ -73,12 +73,35 @@
   window.__rim = rim;
 
   var root = null, face = null, morph = {}, shadowMesh = null;
+  var _zxJawQ = new THREE.Quaternion(), _zxJawAxis = new THREE.Vector3(1, 0, 0), _zxJawBase = new THREE.Quaternion();
 
   // 立绘投影贴图在模型加载链里先加载（保证材质创建时已就绪）
   var ptr = { x: 0, y: 0, tx: 0, ty: 0, hover: false, pokeT: 0, blinkT: 0, blinkPhase: 0, t0: 0,
               dragging: false, dragX: 0, jumpT: 0, generating: false,
               night: false, react: null, reactT: 0,
               dizzy: 0, drowsy: false, lastRotY: 0, clicks: [] };
+
+  // 说话口型：生成开始/结束时与 idle 交叉淡入淡出。没有 talk clip 时是空操作。
+  function setTalk(on) {
+    if (!st.mixer || !st.acts || !st.acts.talk) return;
+    on = !!on;
+    if (on === st.talking) return;
+    st.talking = on;
+    try {
+      if (on) {
+        /* 不能先 setEffectiveWeight(0)：fadeIn 的插值乘在 weight 上，0 乘出来永远是 0 */
+        st.acts.talk.reset();
+        st.acts.talk.setEffectiveWeight(1);
+        st.acts.talk.play();
+        st.acts.talk.fadeIn(0.2);
+        if (st.acts.idle) st.acts.idle.fadeOut(0.2);
+      } else {
+        st.acts.talk.fadeOut(0.2);
+        if (st.acts.idle) st.acts.idle.fadeIn(0.2);
+        setTimeout(function () { if (!st.talking && st.acts.talk) st.acts.talk.stop(); }, 260);
+      }
+    } catch (e7) {}
+  }
 
   function m(name, v) {
     var i = morph[name];
@@ -154,6 +177,7 @@
     };
 
     root.traverse(function (o) {
+      if (o.isBone && o.name === 'jaw' && !st.jaw) st.jaw = o;
       if (o.isMesh && o.material && !o.__isOutline) {
         try {
           var oldMat = Array.isArray(o.material) ? o.material[0] : o.material;
@@ -245,6 +269,11 @@
             st.acts.blink.setLoop(THREE.LoopOnce, 1);
             st.acts.blink.clampWhenFinished = true;
           }
+          /* talk 只在生成时叠加：平时不播，进入时 0.2s 淡入、退出淡出 */
+          if (cl.name === 'talk') {
+            st.acts.talk = st.mixer.clipAction(cl);
+            st.acts.talk.setLoop(THREE.LoopRepeat, Infinity);
+          }
         }
         st.clips = g.animations.map(function (c) { return c.name + ':' + (+c.duration).toFixed(2); }).join(',');
       }
@@ -269,6 +298,8 @@
     window.__m3d = function () {
       return { clips: st.clips || '', mixer: !!st.mixer, blink: !!(st.acts && st.acts.blink),
                t: st.mixer ? +st.mixer.time.toFixed(2) : 0,
+               talk: !!(st.acts && st.acts.talk), talking: !!st.talking,
+               talkW: (st.acts && st.acts.talk) ? +st.acts.talk.getEffectiveWeight().toFixed(2) : 0,
                blinkOn: !!(st.acts && st.acts.blink && st.acts.blink.isRunning()),
                morphs: st.morphs, frames: st.frames, ready: !!st.ready };
     };
@@ -306,6 +337,17 @@
         var dtS = Math.min(0.12, Math.max(0, t - st.prevT));
         st.prevT = t;
         st.mixer.update(dtS);
+        /* 交付的 talk clip 在 three 里只转 ~4°，嘴几乎不动；说话时按自己的节奏补一个张口。
+           基准姿势每帧从 mixer 写下的结果里抄一份，再从基准合成 —— 直接在骨头上累乘的话，
+           mixer 万一某帧没重写 jaw，转角会一直攒下去，最后把嘴贴片甩到脸上。 */
+        if (st.jaw) {
+          _zxJawBase.copy(st.jaw.quaternion);
+          var tw = (st.talking && st.acts.talk) ? st.acts.talk.getEffectiveWeight() : 0;
+          if (tw > 0.01) {
+            var open = (9 + 11 * Math.sin(t * 8.6)) * tw;
+            st.jaw.quaternion.copy(_zxJawBase).multiply(_zxJawQ.setFromAxisAngle(_zxJawAxis, -open * Math.PI / 180));
+          }
+        }
         if (st.acts.blink) {
           st.nextBlink = (st.nextBlink == null ? 2 : st.nextBlink) - dtS;
           if (st.nextBlink <= 0) {
@@ -390,10 +432,12 @@
             root.position.y += 0.006;
           }
 
-          // 失焦瞌睡：窗口不在前台时，整体沉下来
+          // 失焦瞌睡：窗口不在前台时，整体沉下来。
+          // 这一行是每帧叠加、又被上面 0.10 的插值往回拉，稳态角度 = 0.014 / 0.10 ≈ 8°；
+          // 曾经是 0.08（稳态 46°），失焦时人整个折下去，只剩头顶，看上去像脸被黑块盖住。
           if (ptr.drowsy) {
-            root.rotation.x += 0.08;
-            root.position.y -= 0.020;
+            root.rotation.x += 0.014;
+            root.position.y -= 0.012;
           }
 
           // 拖拽旋转：按住拖动转着看（松手用弹簧回正，带一点回弹）
@@ -578,12 +622,14 @@
       }
     }
     else if (d.t === 'genStart') {
-      // 开始生成：她像"认真听/想"，粒子加速
+      // 开始生成：她像"认真听/想"，粒子加速；有 talk clip 时开始说话口型
       ptr.generating = true;
+      setTalk(true);
     }
     else if (d.t === 'genEnd') {
       // 生成完成：蹦一下 + 飘爱心
       ptr.generating = false;
+      setTalk(false);
       ptr.jumpT = 700;
       try { if (window.__spawnHearts) window.__spawnHearts(3) } catch (e2) {}
       try { window.__ding() } catch (e2) {}
