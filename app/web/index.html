@@ -1361,6 +1361,8 @@ body[data-anim="off"] .hbar u{transition:none}
   padding:0 2px;
   font-size:10.5px;line-height:1.5;color:#aab2c0;white-space:pre-wrap;word-break:break-all;
   text-shadow:0 1px 1px #000,0 0 14px rgba(0,0,0,.95),0 0 3px rgba(0,0,0,.9)}
+.ck-code.idle{justify-content:center;align-items:center}
+.ck-code.idle i{color:#c9d2e0;font-size:10px;letter-spacing:.18em;opacity:.82}
 .ck-code i{font-style:normal;color:#79828f;letter-spacing:.02em}
 .ck-code em{font-style:normal;color:#ff5c8a}
 /* 底部 8 宫格 */
@@ -6779,9 +6781,11 @@ function ckCodeRender(){
     var ph=(CK.phase==='TOOL')?'执行工具中…'
           :(CK.phase==='PREFILL'?'等待首个 token…'
           :(CK.round>1?'本轮只有工具调用 · 等待最终作答':'待机 · 无输出'));
+    box.classList.add('idle');
     box.innerHTML='<i>'+ph+'</i>';
     return;
   }
+  box.classList.remove('idle');
   var tail=CK.live.slice(-620);
   var caret=(CK.tick%24<14)?'<em>▌</em>':'';
   box.innerHTML='<div>'+String(tail).replace(/</g,'&lt;')+caret+'</div>';
