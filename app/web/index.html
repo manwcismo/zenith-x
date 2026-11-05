@@ -5731,13 +5731,6 @@ textarea.tpe-input{min-height:88px;resize:vertical;line-height:1.6}
 <button class="tb-btn" onclick="openSettings()" title="设置 (Ctrl+,)"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
 </div>
 </div>
-<div class="find-bar" id="findBar">
-<input type="text" id="findInput" placeholder="在对话中查找…" oninput="performFind(this.value)">
-<span class="count" id="findCount">0/0</span>
-<button onclick="findNav(-1)" title="上一个">↑</button>
-<button onclick="findNav(1)" title="下一个">↓</button>
-<button onclick="toggleFindBar()" title="关闭">✕</button>
-</div>
 <div class="chat-history" id="chatHistory"><div class="chat-inner" id="chatInner"></div></div>
 <button class="scroll-fab" id="scrollFab" onclick="scrollToBottom(true)" title="回到底部"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg><span class="cnt" id="scrollFabCnt"></span></button>
 <div class="status-bar" id="statusBar"><span><span class="dot wait"></span><span id="statusText">正在连接模型服务…</span></span><span id="latencyText" style="font-family:var(--mono-font);font-size:11px"></span><button class="ntf-btn" id="ntfBtn" onclick="ntfToggle(event)" title="通知中心"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg><span class="ntf-badge" id="ntfBadge">0</span></button><button onclick="checkConnection(true)" title="重新检测连接">重连</button></div>
@@ -6844,8 +6837,6 @@ function ckSpeedDraw(){
     x.lineWidth=B.v>7?1.5:1;
     x.beginPath(); x.moveTo(B.x,B.y); x.lineTo(B.x+B.len,B.y); x.stroke();
   }
-  var el=document.getElementById('ckBeam');
-  if(el)el.textContent=CK.tps?CK.tps.toFixed(1)+' tok/s':'0';
 }
 /* ---------- 面板：TOKEN SOLVER ---------- */
 function ckWaveDraw(){
@@ -6885,8 +6876,13 @@ function ckWaveDraw(){
   if(box){
     var sp=Math.min(100,Math.round((last.tps||0)/60*100));
     var tf=Math.min(100,Math.round(2000/Math.max(120,(last.ttfb||2000))*100));
-    box.innerHTML='<div class="ck-bar"><span>SPEED<em style="font-style:normal;color:#8b919b">'+(last.tps||0).toFixed(1)+'</em></span><i><b style="width:'+sp+'%"></b></i></div>'
-      +'<div class="ck-bar"><span>TTFB<em style="font-style:normal;color:#8b919b">'+Math.round(last.ttfb||0)+'ms</em></span><i><b style="width:'+tf+'%"></b></i></div>';
+    /* 这一帧一个样、下一帧一模一样时别重写 innerHTML：重建节点会把 CSS 宽度过渡打回起点，每帧白做一次布局。 */
+    var key=sp+'|'+tf+'|'+(last.tps||0).toFixed(1)+'|'+Math.round(last.ttfb||0);
+    if(box.__k!==key){
+      box.__k=key;
+      box.innerHTML='<div class="ck-bar"><span>SPEED<em style="font-style:normal;color:#8b919b">'+(last.tps||0).toFixed(1)+'</em></span><i><b style="width:'+sp+'%"></b></i></div>'
+        +'<div class="ck-bar"><span>TTFB<em style="font-style:normal;color:#8b919b">'+Math.round(last.ttfb||0)+'ms</em></span><i><b style="width:'+tf+'%"></b></i></div>';
+    }
   }
 }
 /* ---------- 面板：CONTEXT FIELD ---------- */
@@ -7060,7 +7056,7 @@ function ckHaloInit(){
   // 按满分辨率分配会在 GPU 侧拖住 400~550ms（实测 px=60000 时启动零掉帧），
   // 驾驶舱真打开时再由 halo.full 补回满画质。
   var HALO_WARM_PX=60000;
-  fr.src=haloOrigin()+'/haloflux/native/index.html?ui=0&bgm=0&camera=1&scan=1&preset=MINE&v=36'
+  fr.src=haloOrigin()+'/haloflux/native/index.html?ui=0&bgm=0&camera=1&scan=1&preset=MINE&v=37'
         +'&px='+HALO_WARM_PX+'&v=5&paused=1'
         +'&tempo=0.4&ringSpeed=0.06&glow=0.5&beamGlow=0.8&camZoom=0.6';
   box.classList.add('halo-on');
@@ -11300,7 +11296,11 @@ async function urlToDataUrl(url){
   const resp=await fetch(url);
   const blob=await resp.blob();
   const d=await new Promise(res=>{const fr=new FileReader();fr.onload=()=>res(fr.result);fr.readAsDataURL(blob)});
-  dataUrlCache[url]=d;return d;
+  /* LRU 上限 8：每张图在这里是一整段 base64，长会话里不设上限等于把发过的图全留在内存。 */
+  dataUrlCache[url]=d;
+  var _ks=Object.keys(dataUrlCache);
+  for(var _i=0;_i<_ks.length-8;_i++)delete dataUrlCache[_ks[_i]];
+  return d;
 }
 async function visionContent(text,images){
   if(!images||!images.length)return text;
@@ -12312,7 +12312,7 @@ async function sendMessage(forcedText){
             if(!settings.typewriter)renderChunk();
             else if(genLive(g)&&!g.streamTimer)renderChunk();
           }
-          if(!settings.autoScroll||!userScrolledUp)chatHistory.scrollTop=chatHistory.scrollHeight;
+          if(settings.autoScroll&&!userScrolledUp)chatHistory.scrollTop=chatHistory.scrollHeight;
         }catch(e){}
       }
       // 参数过长：立刻停止读取这一条脏流并引导分批写。
@@ -14219,46 +14219,13 @@ function toggleVoiceInput(){
   userInput.dataset.voiceBase=userInput.value;
   try{recognition.start()}catch(e){}
 }
+/* 对话内搜索只有一套实现：findOpen/findRun/findStep/findKey（见下方「对话内搜索」段），
+   状态类名是 on，不是 show。这里只做开关转发，旧的那套 performFind/mark 高亮已删掉——
+   两套同时存在时 Ctrl+F 切的是 show，而 CSS 只认 #findBar.on，等于按键完全没反应。 */
 function toggleFindBar(){
-  const bar=$('#findBar');bar.classList.toggle('show');
-  if(bar.classList.contains('show')){$('#findInput').focus();performFind($('#findInput').value)}
-  else clearFindHighlights();
-}
-function clearFindHighlights(){
-  $$('.msg mark').forEach(m=>{const p=m.parentNode;p.replaceChild(document.createTextNode(m.textContent),m);p.normalize()});
-  findMatches=[];findIdx=0;$('#findCount').textContent='0/0';
-}
-function performFind(q){
-  clearFindHighlights();
-  if(!q||q.length<1)return;
-  const walker=document.createTreeWalker(chatInner,NodeFilter.SHOW_TEXT,{acceptNode:n=>n.parentElement.closest('.msg')&&!n.parentElement.closest('script,style,.code-block')?NodeFilter.FILTER_ACCEPT:NodeFilter.FILTER_REJECT});
-  const nodes=[];let n;while(n=walker.nextNode())nodes.push(n);
-  const lq=q.toLowerCase();
-  nodes.forEach(node=>{
-    let idx=node.textContent.toLowerCase().indexOf(lq);
-    while(idx>=0){
-      const range=document.createRange();
-      range.setStart(node,idx);range.setEnd(node,idx+q.length);
-      const mark=document.createElement('mark');
-      try{range.surroundContents(mark);findMatches.push(mark)}catch(e){}
-      idx=node.textContent.toLowerCase().indexOf(lq);
-      if(idx<0)break;
-      const next=node.splitText(idx+q.length);node=next;
-      idx=node.textContent.toLowerCase().indexOf(lq);
-    }
-  });
-  $('#findCount').textContent=findMatches.length?'1/'+findMatches.length:'0/0';
-  if(findMatches.length){findIdx=0;highlightFind()}
-}
-function highlightFind(){
-  findMatches.forEach((m,i)=>m.style.outline=i===findIdx?'2px solid var(--accent)':'none');
-  if(findMatches[findIdx])findMatches[findIdx].scrollIntoView({block:'center',behavior:'smooth'});
-  $('#findCount').textContent=(findIdx+1)+'/'+findMatches.length;
-}
-function findNav(dir){
-  if(!findMatches.length)return;
-  findIdx=(findIdx+dir+findMatches.length)%findMatches.length;
-  highlightFind();
+  const bar=$('#findBar');
+  if(bar.classList.contains('on'))findClose();
+  else findOpen();
 }
 // 切换/新建/删除会话前必须同步保存草稿：输入框的保存是 600ms 防抖的，
 // 直接切换会让 draftKey() 在 currentSessionId 改变后才求值，最后几秒输入永久丢失。
@@ -14518,7 +14485,11 @@ async function runVideo(text,attach){
       mediaBusy=false;sendBtn.disabled=false;
     }
   };
-  await tick();timer=setInterval(tick,3000);
+  /* 先挂上 interval 再跑第一轮：tick 里 done 分支会 clearInterval(timer)，
+     而以前 timer 是 await 之后才赋值，第一轮就完成时会留下一个永远没人关的定时器，
+     每 3 秒把 saveSessions/switchSession 重跑一遍。 */
+  timer=setInterval(tick,3000);
+  await tick();
   setTimeout(()=>{if(timer){clearInterval(timer);mediaBusy=false;sendBtn.disabled=false}},30*60*1000);
 }
 function regenMedia(msg){
@@ -18988,7 +18959,7 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Escape'){
     if(isGenerating){const ag=activeGen()||anyGen();if(ag)stopGeneration(ag.sessionId);return}
     const open=$$('.modal.active');if(open.length){open.forEach(m=>{if(m.id)closeModal(m.id)});return}
-    if($('#findBar').classList.contains('show')){toggleFindBar();return}
+    if($('#findBar').classList.contains('on')){toggleFindBar();return}
   }
   if(e.key==='F1'){e.preventDefault();openShortcutHelp();return}
   // Ctrl+C / Ctrl+Insert：pywebview 起的是非调试 WebView2
@@ -19014,7 +18985,7 @@ document.addEventListener('keydown',e=>{
   if(e.ctrlKey&&e.shiftKey&&e.key.toLowerCase()==='t'){e.preventDefault();setTheme(settings.theme==='dark'?'light':'dark')}
   if(e.ctrlKey&&e.shiftKey&&e.key.toLowerCase()==='f'){e.preventDefault();openGlobalSearch()}
   if(e.ctrlKey&&e.key.toLowerCase()==='f'&&!e.shiftKey){e.preventDefault();toggleFindBar()}
-  if(e.key==='Enter'&&$('#findBar').classList.contains('show')&&document.activeElement===$('#findInput')){e.preventDefault();findNav(e.shiftKey?-1:1)}
+  if(e.key==='Enter'&&$('#findBar').classList.contains('on')&&document.activeElement===$('#findInput')){e.preventDefault();findStep(e.shiftKey?-1:1)}
 });
 // ---- 发送历史：↑ 调出上一条发过的内容，↓ 回到当前草稿 ----
 let sentHistory=(LS.get('zx_sent_history',[])||[]).filter(x=>typeof x==='string');
@@ -22720,7 +22691,6 @@ function cmMerge(){
     try{ renderSessionList() }catch(e){}
     switchSession(keep.id);
     try{ cmTags(); cmRender() }catch(e){}
-    try{ if(document.getElementById('cmModal').classList.contains('active'))cmRender() }catch(e){}
     toast('已合并：'+all.length+' 条消息在「'+(keep.title||'未命名')+'」','success',2800);
   });
 }

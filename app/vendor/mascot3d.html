@@ -42,7 +42,17 @@
 
   // preserveDrawingBuffer 会让每一帧多一次全画布拷贝，
   // 而这个 canvas 从来没有被 toDataURL / captureStream 读过，完全是白花的开销。
-  var renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: false });
+  // 建 WebGL 上下文会抛（驱动/黑名单/显存不足）。抛在这里等于脚本死在最外层：
+  // 既不会走 GLTFLoader 的失败回调，也不会给父页面任何消息，那边只能干等到 15 秒兜底。
+  // 所以自己兜住，并主动上报 mascot3d-failed。
+  var renderer;
+  try {
+    renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: false });
+  } catch (eGL) {
+    st.failed = 'webgl: ' + String((eGL && eGL.message) || eGL);
+    try { parent.postMessage({ t: 'mascot3d-failed', err: st.failed }, '*') } catch (e0) {}
+    return;
+  }
   // 她在界面上只有 100～150px 高：内部按 2～2.5 倍渲染再缩下去，边缘就够清晰了。
   // 原来固定 2.5～3 倍，像素数是现在的 1.5～2 倍，还要持续 60fps。
   renderer.setPixelRatio(Math.min(Math.max(window.devicePixelRatio || 1, 2), 2.5));
@@ -406,6 +416,8 @@
           h.sp.scale.set(hs, hs, hs);
           if (h.t > 1400) {
             scene.remove(h.sp);
+            // 每颗心都有独立的 SpriteMaterial：不 dispose 就会在 GPU 侧越攒越多
+            try { if (h.sp.material) h.sp.material.dispose(); } catch (e3) {}
             window.__hearts.splice(hi, 1);
           }
         }
@@ -451,6 +463,7 @@
   }, 30000);
 
   window.addEventListener('message', function (e) {
+    if (e.source !== window.parent) return;   // 只认父窗口（本页是跨站 iframe）
     var d = e.data || {};
     if (d.t === 'pointer') { ptr.tx = d.x || 0; ptr.ty = d.y || 0; }
     else if (d.t === 'poke') {

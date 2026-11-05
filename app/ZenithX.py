@@ -1173,6 +1173,13 @@ def _llama_props():
         c = _PROPS_CACHE
         if c["data"] and c["key"] == key and (now - c["ts"]) < 30:
             return c["data"]
+        # 端口没开时本机 loopback 要 ~2 秒才回 10061，直接 urlopen 等于每次白等 2.5 秒。
+        # 先用短超时探一次端口，不通就走下面的文件名兜底。
+        try:
+            _sk = socket.create_connection((CFG.get("host") or "127.0.0.1", int(CFG.get("port") or 8080)), timeout=0.8)
+            _sk.close()
+        except Exception:
+            raise RuntimeError("llama-server 端口未监听")
         url = "http://%s:%s/props" % (CFG.get("host") or "127.0.0.1", CFG.get("port"))
         with urllib.request.urlopen(url, timeout=2.5) as r:
             j = json.loads(r.read().decode("utf-8", "replace") or "{}")
@@ -1454,9 +1461,17 @@ class Handler(RoutesMixin, BaseHTTPRequestHandler):
         except Exception:
             return {}
 
+    def _read_obj(self):
+        """读 JSON 对象；数组/字符串/数字体一律当空 dict。
+        少了这一步，handler 里 d.get(...) 会在非对象体上抛 AttributeError，变成 500。"""
+        d = self._read_json()
+        return d if isinstance(d, dict) else {}
+
     def _serve_file(self, path, mime=None, cache="no-cache"):
         """发静态文件。支持 Range（音频/视频拖动进度条要用）。"""
-        if not os.path.exists(path):
+        # 只发文件：目录请求（如 /vendor/）走到这里时 os.path.exists 为真，
+        # 后面 getsize 成功、open() 抛 IsADirectoryError，结果变成 500。目录就是 404。
+        if not os.path.isfile(path):
             return self._json({"error": "not found"}, 404)
         mime = mime or (mimetypes.guess_type(path)[0] or "application/octet-stream")
         try:
@@ -1474,20 +1489,28 @@ class Handler(RoutesMixin, BaseHTTPRequestHandler):
                     start, end = 0, size - 1
             if start < 0 or start > end or start >= size:
                 start, end = 0, size - 1
+            length = end - start + 1
+            partial = start > 0 or end < size - 1
+            # 按块流式发送：以前把整个文件读进内存再一次 write，放一段 4K 视频就是每请求一份全片副本。
+            # 先开文件再发头，读文件失败还能回 404/500；发完头之后再出错只能断开连接。
             with open(path, "rb") as f:
                 if start:
                     f.seek(start)
-                data = f.read(end - start + 1)
-            partial = start > 0 or end < size - 1
-            self.send_response(206 if partial else 200)
-            self.send_header('Content-Type', mime)
-            self.send_header('Content-Length', str(len(data)))
-            self.send_header('Accept-Ranges', 'bytes')
-            if partial:
-                self.send_header('Content-Range', 'bytes %d-%d/%d' % (start, end, size))
-            self.send_header('Cache-Control', cache)
-            self.end_headers()
-            self.wfile.write(data)
+                self.send_response(206 if partial else 200)
+                self.send_header('Content-Type', mime)
+                self.send_header('Content-Length', str(length))
+                self.send_header('Accept-Ranges', 'bytes')
+                if partial:
+                    self.send_header('Content-Range', 'bytes %d-%d/%d' % (start, end, size))
+                self.send_header('Cache-Control', cache)
+                self.end_headers()
+                left = length
+                while left > 0:
+                    chunk = f.read(65536 if left > 65536 else left)
+                    if not chunk:
+                        break
+                    self.wfile.write(chunk)
+                    left -= len(chunk)
         except Exception as e:
             logging.error('发静态文件失败 %s: %s', path, e)
             try:

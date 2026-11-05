@@ -88,6 +88,18 @@ class MediaService:
     # ---------- Stable Diffusion (A1111 / Forge / reForge) ----------
     def sd_info(self):
         base = _ZX.CFG.get("sd_url", "http://127.0.0.1:7860").rstrip("/")
+        # 端口没开时本机 loopback 要 ~2 秒才回 10061（防火墙），/api/meta 每次都白等这段时间。
+        # 先用 0.5s 短超时探一次端口，不通就直接判定不可用。
+        try:
+            _u = _ZX.urllib.parse.urlsplit(base)
+            _h = _u.hostname or "127.0.0.1"
+            _p = _u.port or 7860
+            with _ZX.socket.socket(_ZX.socket.AF_INET, _ZX.socket.SOCK_STREAM) as _sk:
+                _sk.settimeout(0.5)
+                if _sk.connect_ex((_h, _p)) != 0:
+                    return {"available": False, "error": "画图服务端口未监听", "models": [], "samplers": []}
+        except Exception:
+            pass
         try:
             models = _ZX.json.loads(self._http(base + "/sdapi/v1/sd-models", timeout=10))
             samplers = _ZX.json.loads(self._http(base + "/sdapi/v1/samplers", timeout=10))
@@ -277,6 +289,7 @@ class MediaService:
             return {"done": False, "stage": "running"}
         status = entry.get("status", {})
         if status.get("status_str") == "error":
+            self.jobs.pop(pid, None)          # 任务已终结：jobs 只用于排障，不能一直涨
             return {"done": True, "error": "ComfyUI 执行出错，请查看 ComfyUI 控制台"}
         outputs = entry.get("outputs", {})
         media = []
@@ -300,5 +313,6 @@ class MediaService:
                     except Exception as e:
                         _ZX.logging.error(f"下载 ComfyUI 产物失败: {e}")
         if media:
+            self.jobs.pop(pid, None)
             return {"done": True, "media": media}
         return {"done": False, "stage": "encoding"}

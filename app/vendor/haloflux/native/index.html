@@ -189,6 +189,9 @@ function fit(c) {
    ========================================================= */
 const stage = document.getElementById('stage'); let S = stage.getContext('2d'); const S_MAIN = S;
 let W, H, cx, cy, R, RO, RMAX, thV, thS;
+/* 径向渐变缓存：几何与透明度不变时复用同一个 CanvasGradient。
+   这三条渐变以前每帧各建一次（60fps 就是每秒 180 次分配），参数没变就是白花。 */
+const GX = {};
 let webBase, webLayers = [], layerEnv = [0, 0, 0], trailC, glowC, laneC;
 let curves = [], runners = [], comets = [], cards = [], wedges = [], pulses = [];
 let webRot = 0, ringRot = 0, ringVel = 0, OSTEP = 0.0038;
@@ -375,6 +378,7 @@ function mkd(w, h, d) {
 }
 let _rsW = -1, _rsH = -1, _rsD = -1, _rsK = -1;
 function resizeStage(force) {
+  GX.rs = GX.ag = GX.vg = null;      // 尺寸/DPR 一变，缓存的渐变和画布不再对应
   const r = stage.getBoundingClientRect();
   /* 同尺寸的重复调用直接返回：这套几何（700 点网 + 4 层画布 + 光晕层）重建一次很贵，
      而桥接脚本在开头 2 秒里会调 resizeAll() 六次（0/150/450/1000/2000ms + fonts.ready），
@@ -1220,9 +1224,18 @@ function pickBlock(h) {
 }
 function renderSlot(s) {
   const band = RO - R, h = s.hpx;
-  const c = document.createElement('canvas');
-  c.width = Math.ceil(band * RING_SC); c.height = Math.ceil((h + 2) * RING_SC);
-  const x = c.getContext('2d'); x.scale(RING_SC, RING_SC); x.textBaseline = 'top';
+  const cw = Math.ceil(band * RING_SC), chh = Math.ceil((h + 2) * RING_SC);
+  // 复用槽自己的画布：以前每重绘一次就 new 一块 canvas + 取 2D 上下文，
+  // 环上每秒几十次，全是在刷后备存储。尺寸变了才改 width/height（改尺寸本身会清空）。
+  let c = s.c;
+  if (!c) c = document.createElement('canvas');
+  if (c.width !== cw) c.width = cw;
+  if (c.height !== chh) c.height = chh;
+  const x = c.getContext('2d');
+  x.setTransform(1, 0, 0, 1, 0, 0);
+  x.clearRect(0, 0, cw, chh);
+  x.setTransform(RING_SC, 0, 0, RING_SC, 0, 0);
+  x.textBaseline = 'top';
   const RB = rimW(), dz0 = RB + 6, dz1 = band * 0.72, oz0 = band * 0.78, oz1 = band - RB - 5;
   const split = rnd() < 0.45 && dz1 - dz0 > 60;
   const blocks = [];
@@ -1371,9 +1384,13 @@ function drawStage(dt) {
   camT(S, DPR);
   // ring occlusion: the web darkens toward the ring, separating the two planes
   if (C.ringShadow > 0) {
-    const sg = S.createRadialGradient(cx, cy, R - 110, cx, cy, R);
-    sg.addColorStop(0, 'rgba(4,5,6,0)'); sg.addColorStop(1, `rgba(4,5,6,${Math.min(1, 0.8 * C.ringShadow)})`);
-    S.globalCompositeOperation = 'source-over'; S.globalAlpha = 1; S.fillStyle = sg;
+    const _a = Math.min(1, 0.8 * C.ringShadow), _k = cx + ',' + cy + ',' + R + ',' + _a;
+    if (!GX.rs || GX.rs.k !== _k) {
+      const sg = S.createRadialGradient(cx, cy, R - 110, cx, cy, R);
+      sg.addColorStop(0, 'rgba(4,5,6,0)'); sg.addColorStop(1, `rgba(4,5,6,${_a})`);
+      GX.rs = { k: _k, g: sg };
+    }
+    S.globalCompositeOperation = 'source-over'; S.globalAlpha = 1; S.fillStyle = GX.rs.g;
     S.beginPath(); S.arc(cx, cy, R, 0, TAU); S.arc(cx, cy, R - 110, 0, TAU, true); S.fill('evenodd');
   }
 
@@ -1416,9 +1433,13 @@ function drawStage(dt) {
   S.restore();
   // atmosphere: faint scattered light just beyond the ring
   if (C.atmos > 0) {
-    const ag = S.createRadialGradient(cx, cy, RO, cx, cy, RO + (RMAX - RO) * 0.7);
-    ag.addColorStop(0, `rgba(190,180,240,${Math.min(1, 0.07 * C.atmos)})`); ag.addColorStop(0.4, `rgba(150,145,210,${Math.min(1, 0.028 * C.atmos)})`); ag.addColorStop(1, 'rgba(0,0,0,0)');
-    S.globalAlpha = 1; S.fillStyle = ag; S.beginPath(); S.arc(cx, cy, RMAX, 0, TAU); S.arc(cx, cy, RO, 0, TAU, true); S.fill('evenodd');
+    const _k = cx + ',' + cy + ',' + RO + ',' + RMAX + ',' + C.atmos;
+    if (!GX.ag || GX.ag.k !== _k) {
+      const ag = S.createRadialGradient(cx, cy, RO, cx, cy, RO + (RMAX - RO) * 0.7);
+      ag.addColorStop(0, `rgba(190,180,240,${Math.min(1, 0.07 * C.atmos)})`); ag.addColorStop(0.4, `rgba(150,145,210,${Math.min(1, 0.028 * C.atmos)})`); ag.addColorStop(1, 'rgba(0,0,0,0)');
+      GX.ag = { k: _k, g: ag };
+    }
+    S.globalAlpha = 1; S.fillStyle = GX.ag.g; S.beginPath(); S.arc(cx, cy, RMAX, 0, TAU); S.arc(cx, cy, RO, 0, TAU, true); S.fill('evenodd');
   }
   drawOuterNear();
 
@@ -1436,9 +1457,13 @@ function drawStage(dt) {
   drawBokeh(dt);
   if (C.vignette > 0) {
     S.setTransform(DPR, 0, 0, DPR, 0, 0);
-    const vg = S.createRadialGradient(W * 0.45, H * 0.5, Math.min(W, H) * 0.35, W * 0.45, H * 0.5, Math.hypot(W, H) * 0.62);
-    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, `rgba(0,0,0,${Math.min(1, 0.75 * C.vignette)})`);
-    S.fillStyle = vg; S.fillRect(0, 0, W, H);
+    const _k = W + ',' + H + ',' + C.vignette;
+    if (!GX.vg || GX.vg.k !== _k) {
+      const vg = S.createRadialGradient(W * 0.45, H * 0.5, Math.min(W, H) * 0.35, W * 0.45, H * 0.5, Math.hypot(W, H) * 0.62);
+      vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, `rgba(0,0,0,${Math.min(1, 0.75 * C.vignette)})`);
+      GX.vg = { k: _k, g: vg };
+    }
+    S.fillStyle = GX.vg.g; S.fillRect(0, 0, W, H);
   }
 
   drawCallout();
@@ -1607,12 +1632,14 @@ function drawCallout() {
   const anchor = toScreen(cx + Math.cos(a) * (RO + 30), cy + Math.sin(a) * (RO + 30));
   const box = toScreen(cx + Math.cos(a) * (RO + 30) + 120, cy + Math.sin(a) * (RO + 30) - 40);
   const bx = Math.min(W - 190, Math.max(8, box.x)), by = Math.min(H - 60, Math.max(40, box.y));
-  chkEl.style.transform = `translate(${bx}px,${by}px)`;
+  const _tf = `translate(${bx}px,${by}px)`;
+  if (_tf !== chkEl.__tf) { chkEl.__tf = _tf; chkEl.style.transform = _tf; }
   S.strokeStyle = 'rgba(230,233,238,.55)'; S.lineWidth = 0.8;
   S.beginPath(); S.moveTo(anchor.x, anchor.y); S.lineTo(bx, by + 12); S.stroke();
   S.fillStyle = '#fff'; S.fillRect(anchor.x - 1.5, anchor.y - 1.5, 3, 3);
 }
 setInterval(() => {
+  if (window.__wpPaused) return;              // 预热/暂停时不要空转
   chkEl.style.opacity = 0;
   setTimeout(() => {
     chkI = (chkI + 1) % CHECKS.length;
@@ -1631,7 +1658,7 @@ function kpiTick() {
   const m = 5 + (rnd() * 6 | 0);
   document.getElementById('stBig').textContent = `${m} / 11 METHODS · ${11 - m} PENDING`;
 }
-kpiTick(); setInterval(kpiTick, 2600);
+kpiTick(); setInterval(() => { if (!window.__wpPaused) kpiTick(); }, 2600);
 
 /* =========================================================
    PANELS
@@ -1651,7 +1678,7 @@ function feedPush() {
   while (feed.children.length > 14) feed.removeChild(feed.firstChild);
 }
 for (let i = 0; i < 12; i++) feedPush();
-setInterval(feedPush, 650);
+setInterval(() => { if (!window.__wpPaused) feedPush(); }, 650);
 
 // --- method workspace (typing) ---
 const CODE = [['papers', 'load_collection', '()'], ['eqs', 'extract_equations', '(papers)'], ['inputs', 'shared_scene', '()'],
@@ -1679,7 +1706,7 @@ function codeTick() {
   }
   codeEl.innerHTML = typed.join('') + `<div><span class="ln">${String(cNum).padStart(3, '0')}</span>${codeHtml(CODE[cLine], cChar)}<span class="caret"></span></div>`;
 }
-setInterval(codeTick, 70);
+setInterval(() => { if (!window.__wpPaused) codeTick(); }, 70);
 
 // --- routes ---
 const ROUTES = ['navier-st', 'settings', 'lbm-d2q9', 'stam-fluid', 'page refs', 'missing'];
@@ -1698,7 +1725,7 @@ function renderRoutes() {
   });
   routesEl.innerHTML = h;
 }
-setInterval(() => { const i = (rnd() * ROUTES.length) | 0; rState[i] = (rState[i] + 1) % 4; renderRoutes(); }, 500);
+setInterval(() => { if (window.__wpPaused) return; const i = (rnd() * ROUTES.length) | 0; rState[i] = (rState[i] + 1) % 4; renderRoutes(); }, 500);
 renderRoutes();
 
 // --- agents ---
@@ -1745,7 +1772,7 @@ function drawAdv(dt) {
   }
   x.stroke();
 }
-setInterval(() => { const b = document.querySelectorAll('#advBtns span'); const i = [...b].findIndex(s => s.classList.contains('on')); b[i].classList.remove('on'); b[(i + 1) % 3].classList.add('on'); }, 1400);
+setInterval(() => { if (window.__wpPaused) return; const b = document.querySelectorAll('#advBtns span'); const i = [...b].findIndex(s => s.classList.contains('on')); b[i].classList.remove('on'); b[(i + 1) % 3].classList.add('on'); }, 1400);
 
 function drawDiff() {
   const x = cDiff.x, w = cDiff.w, h = cDiff.h;
@@ -2536,6 +2563,7 @@ var ZXEV = [], ZXEVI = 0;   // 真事件流（驾驶舱的 CK.feed），code 面
     }
   };
   window.addEventListener('message',function(e){
+    if(e.source!==window.parent)return;      // 只接受父窗口的指令（本页是跨站 iframe，别的一律不理）
     var d=e&&e.data;
     if(!d||typeof d!=='object')return;
     if(d.type==='halo.set')window.HALOFLUX.set(d.values||{});

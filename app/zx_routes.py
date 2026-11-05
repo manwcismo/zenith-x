@@ -484,7 +484,7 @@ class RoutesMixin:
     def _p_api_cloud_provider_save(self, path):
         if _ZX.cloud_api is None:
             return self._json({"ok": False, "error": "云端模块未加载"}, 503)
-        d = self._read_json() or {}
+        d = self._read_obj()
         name = str(d.get("name") or "").strip()
         base = str(d.get("base_url") or "").strip()
         if not name:
@@ -505,20 +505,20 @@ class RoutesMixin:
     def _p_api_cloud_provider_delete(self, path):
         if _ZX.cloud_api is None:
             return self._json({"ok": False, "error": "云端模块未加载"}, 503)
-        d = self._read_json() or {}
+        d = self._read_obj()
         ok = _ZX.cloud_api.delete_provider(str(d.get("id") or ""))
         return self._json({"ok": ok})
 
     def _p_api_cloud_ping(self, path):
         if _ZX.cloud_api is None:
             return self._json({"ok": False, "error": "云端模块未加载"}, 503)
-        d = self._read_json() or {}
+        d = self._read_obj()
         return self._json(_ZX.cloud_api.ping(str(d.get("provider") or "") or None))
 
     def _p_api_cloud_models(self, path):
         if _ZX.cloud_api is None:
             return self._json({"ok": False, "error": "云端模块未加载"}, 503)
-        d = self._read_json() or {}
+        d = self._read_obj()
         pid = str(d.get("id") or "")
         if pid:
             p = _ZX.cloud_api.get_provider(pid)
@@ -542,7 +542,7 @@ class RoutesMixin:
     def _p_api_cloud_activate(self, path):
         if _ZX.cloud_api is None:
             return self._json({"ok": False, "error": "云端模块未加载"}, 503)
-        d = self._read_json() or {}
+        d = self._read_obj()
         pid = str(d.get("id") or "")
         p = _ZX.cloud_api.activate(pid, d.get("model"), d.get("enabled"))
         if p is None:
@@ -561,7 +561,7 @@ class RoutesMixin:
         # 流式按 SSE 原样（Anthropic 已转换）吐回去，前端解析代码不用改。
         if _ZX.cloud_api is None:
             return self._json({"ok": False, "error": "云端模块未加载"}, 503)
-        d = self._read_json() or {}
+        d = self._read_obj()
         if not isinstance(d, dict):
             return self._json({"ok": False, "error": "bad body"}, 400)
         p, model, err = _ZX.cloud_api.active_pair(str(d.get("provider") or "") or None,
@@ -583,7 +583,7 @@ class RoutesMixin:
         return self._json({"ok": ok})
 
     def _p_api_auth_register(self, path):
-        d = self._read_json() or {}
+        d = self._read_obj()
         name = str(d.get("username") or "").strip()
         pwd = str(d.get("password") or "")
         if not _ZX.re.fullmatch(r"[\w\u4e00-\u9fa5.\-]{2,24}", name):
@@ -608,7 +608,7 @@ class RoutesMixin:
                            "user": _ZX._auth_public(u)})
 
     def _p_api_auth_login(self, path):
-        d = self._read_json() or {}
+        d = self._read_obj()
         name = str(d.get("username") or "").strip()
         pwd = str(d.get("password") or "")
         remember = bool(d.get("remember", True))
@@ -627,7 +627,7 @@ class RoutesMixin:
                            "user": _ZX._auth_public(u)})
 
     def _p_api_auth_logout(self, path):
-        d = self._read_json() or {}
+        d = self._read_obj()
         tok = str(d.get("token") or "")
         u = _ZX._auth_by_token(tok)
         with _ZX._AUTH_LOCK:
@@ -648,7 +648,7 @@ class RoutesMixin:
 
     def _p_api_auth_trust(self, path):
         # 开/关"本机免登录"。开启时把当前登录账号登记为这台电脑的主人。
-        d = self._read_json() or {}
+        d = self._read_obj()
         u = _ZX._auth_by_token(str(d.get("token") or ""))
         if not u:
             return self._json({"ok": False, "error": "登录已过期，请重新登录"}, 401)
@@ -668,7 +668,7 @@ class RoutesMixin:
                            "os_user": _ZX._os_user()})
 
     def _p_api_lock_set(self, path):
-        dd = self._read_json() or {}
+        dd = self._read_obj()
         u = _ZX._auth_by_token(str(dd.get("token") or ""))
         if not u:
             return self._json({"ok": False, "error": "登录已过期，请重新登录"}, 401)
@@ -688,7 +688,7 @@ class RoutesMixin:
         return self._json({"ok": True})
 
     def _p_api_lock_verify(self, path):
-        dd = self._read_json() or {}
+        dd = self._read_obj()
         d = _ZX._pattern_load()
         if not d.get("hash"):
             return self._json({"ok": False, "error": "还没有设置图案"}, 400)
@@ -700,7 +700,7 @@ class RoutesMixin:
         return self._json({"ok": True})
 
     def _p_api_lock_toggle(self, path):
-        dd = self._read_json() or {}
+        dd = self._read_obj()
         u = _ZX._auth_by_token(str(dd.get("token") or ""))
         if not u:
             return self._json({"ok": False, "error": "登录已过期"}, 401)
@@ -716,7 +716,7 @@ class RoutesMixin:
         return self._json({"ok": True, "enabled": en})
 
     def _p_api_lock_lock(self, path):
-        dd = self._read_json() or {}
+        dd = self._read_obj()
         u = _ZX._auth_by_token(str(dd.get("token") or ""))
         if not u:
             return self._json({"ok": False, "error": "登录已过期"}, 401)
@@ -728,7 +728,7 @@ class RoutesMixin:
         return self._json({"ok": True})
 
     def _p_api_lock_remove(self, path):
-        dd = self._read_json() or {}
+        dd = self._read_obj()
         u = _ZX._auth_by_token(str(dd.get("token") or ""))
         if not u:
             return self._json({"ok": False, "error": "登录已过期"}, 401)
@@ -745,7 +745,7 @@ class RoutesMixin:
     def _p_api_face_enroll(self, path):
         if _ZX.face_auth is None:
             return self._json({"ok": False, "error": "人脸模块未加载"}, 503)
-        d = self._read_json() or {}
+        d = self._read_obj()
         u = _ZX._auth_by_token(self._req_token(d))
         if not u:
             return self._json({"ok": False, "error": "登录已过期，请重新登录"}, 401)
@@ -774,7 +774,7 @@ class RoutesMixin:
     def _p_api_face_cam_start(self, path):
         if _ZX.face_auth is None or _ZX.face_cam is None:
             return self._json({"ok": False, "error": "人脸模块未加载"}, 503)
-        d = self._read_json() or {}
+        d = self._read_obj()
         mode = str(d.get("mode") or "login")
         if mode not in ("login", "enroll"):
             return self._json({"ok": False, "error": "mode 只能是 login / enroll"}, 400)
@@ -815,7 +815,7 @@ class RoutesMixin:
                 "error": "照片登录已默认关闭（照片无法证明是本人）；请用摄像头刷脸登录"}, 403)
         if _ZX.face_auth is None:
             return self._json({"ok": False, "error": "人脸模块未加载"}, 503)
-        d = self._read_json() or {}
+        d = self._read_obj()
         f, info = _ZX.face_auth.embed(d.get("image"))
         if f is None:
             return self._json({"ok": False, "error": str(info)}, 400)
@@ -846,7 +846,7 @@ class RoutesMixin:
                            "score": round(best_score, 3)})
 
     def _p_api_face_remove(self, path):
-        d = self._read_json() or {}
+        d = self._read_obj()
         u = _ZX._auth_by_token(self._req_token(d))
         if not u:
             return self._json({"ok": False, "error": "登录已过期"}, 401)
@@ -865,11 +865,11 @@ class RoutesMixin:
     def _p_api_winmode(self, path):
         # 无边框窗口开关：写进 client_config.json，下次启动才生效
         # （前端 settings 存在 localStorage，Python 读不到，只能单独落盘）
-        d = self._read_json() or {}
+        d = self._read_obj()
         _ZX.CFG["frameless"] = d.get("frameless", True) is not False
         try:
-            with open(_ZX.CONFIG_FILE, "w", encoding="utf-8") as f:
-                _ZX.json.dump(_ZX.CFG, f, ensure_ascii=False, indent=2)
+            # 原子写 + CFG_LOCK：以前 open(...,'w') 直接截断再 dump，并发读配置会读到半截 JSON
+            _ZX.save_json_atomic(_ZX.CONFIG_FILE, _ZX.CFG)
         except Exception as e:
             _ZX.logging.error(f"保存窗口模式失败: {e}")
         return self._json({"ok": True, "frameless": _ZX.CFG["frameless"]})
@@ -884,7 +884,7 @@ class RoutesMixin:
         return self._json({"ok": True})
 
     def _p_api_models_switch(self, path):
-        d = self._read_json()
+        d = self._read_obj()
         name = str(d.get("id") or "")
         newcfg = {}
         if name.startswith("cloud:"):
@@ -971,7 +971,7 @@ class RoutesMixin:
                            "note": _mp_note})
 
     def _p_api_reasoning(self, path):
-        d = self._read_json()
+        d = self._read_obj()
         if not isinstance(d, dict):
             return self._json({"ok": False, "error": "bad body"}, 400)
         try:
@@ -1029,7 +1029,7 @@ class RoutesMixin:
         # 同样不信任前端 —— 写操作必须带 approved=true 且策略层再过一次。
         if _ZX.agent_tools is None or _ZX.file_tools is None:
             return self._json({"ok": False, "error": "工具模块未加载"}, 503)
-        d = self._read_json()
+        d = self._read_obj()
         if not isinstance(d, dict):
             return self._json({"ok": False, "error": "bad body"}, 400)
         name = str(d.get("name") or "")
@@ -1105,7 +1105,7 @@ class RoutesMixin:
         # 只有用户在界面上点过"允许执行"才会带上 approved=true 到达这里
         if _ZX.agent_tools is None:
             return self._json({"ok": False, "error": "命令执行模块未加载"}, 503)
-        d = self._read_json()
+        d = self._read_obj()
         if not isinstance(d, dict):
             return self._json({"ok": False, "error": "bad body"}, 400)
         cmd = d.get("command")
@@ -1125,7 +1125,7 @@ class RoutesMixin:
         # 前端在弹窗之前先问一下策略，提前把"一定不行"的命令挡掉
         if _ZX.agent_tools is None:
             return self._json({"ok": False, "error": "命令执行模块未加载"}, 503)
-        d = self._read_json()
+        d = self._read_obj()
         tier = _ZX.agent_tools.normalize_tier(_ZX.CFG.get("permission_tier", 0))
         wd = _ZX.agent_tools.ensure_workdir(_ZX.CFG.get("workspace") or _ZX.agent_tools.DEFAULT_WORKDIR)
         ok, why = _ZX.agent_tools.check_command((d or {}).get("command"), tier, wd)
@@ -1151,7 +1151,7 @@ class RoutesMixin:
     def _p_api_image_txt2img(self, path):
         if _ZX.image_service is None:
             return self._json({"ok": False, "error": "画图模块未加载"}, 503)
-        d = self._read_json()
+        d = self._read_obj()
         if not isinstance(d, dict):
             return self._json({"ok": False, "error": "bad body"}, 400)
         prompt = (d.get("prompt") or "").strip()
@@ -1175,7 +1175,7 @@ class RoutesMixin:
         return self._json(_ZX._perf_bench_start())
 
     def _p_api_config(self, path):
-        data = self._read_json()
+        data = self._read_obj()
         if not isinstance(data, dict):
             return self._json({"error": "bad body"}, 400)
         # 只接受“类型正确”的值。之前只判断键是否存在，于是 {"port":"abc"} 或
@@ -1224,7 +1224,7 @@ class RoutesMixin:
         return self._json({"ok": True})
 
     def _p_api_media_upload(self, path):
-        data = self._read_json()
+        data = self._read_obj()
         if not isinstance(data, dict):
             return self._json({"error": "bad body"}, 400)
         try:
@@ -1255,7 +1255,7 @@ class RoutesMixin:
     # ---------- 自我训练 ----------
     def _p_api_comfy_workflow_prefix(self, path):
         kind = path.rsplit('/', 1)[-1]
-        data = self._read_json()
+        data = self._read_obj()
         # 必须校验 kind：save_workflow 对任何非 't2v' 的值都写 i2v 文件。
         # 之前缺这一步，一个空 body 的 POST /api/comfy/workflow/i2v 就会把
         # 用户手调的工作流覆盖成 None（文件内容变成 "null"，且无法修复）。
@@ -1295,13 +1295,13 @@ class RoutesMixin:
             return self._json({'ok': False, 'error': str(e)})
 
     def _p_api_kb_add(self, path):
-        d = self._read_json()
+        d = self._read_obj()
         if _ZX.kb_service is None:
             return self._json({"ok": False, "error": "KB 未就绪"})
         return self._json(_ZX.kb_service.add(d.get("name") or "未命名", d.get("text") or ""))
 
     def _p_api_kb_search(self, path):
-        d = self._read_json()
+        d = self._read_obj()
         if _ZX.kb_service is None:
             return self._json({"ok": True, "hits": [], "text": ""})
         try:
@@ -1327,11 +1327,11 @@ class RoutesMixin:
         return self._json(_ZX._logs_tail(_src2, _t2))
 
     def _p_api_kb_delete(self, path):
-        d = self._read_json()
+        d = self._read_obj()
         return self._json(_ZX.kb_service.delete(d.get("id") or "") if _ZX.kb_service else {"ok": True})
 
     def _p_api_file_preview(self, path):
-        d = self._read_json()
+        d = self._read_obj()
         fp = d.get("path") or ""
         try:
             if not fp:
@@ -1349,10 +1349,10 @@ class RoutesMixin:
             return self._json({"ok": False, "error": str(e)})
 
     def _p_api_train_sample(self, path):
-        return self._json(_ZX.train_service.add_sample(self._read_json()) or {"ok": True})
+        return self._json(_ZX.train_service.add_sample(self._read_obj()) or {"ok": True})
 
     def _p_api_train_examples(self, path):
-        d = self._read_json()
+        d = self._read_obj()
         try:
             k = int(d.get("k") or 3)
         except Exception:
@@ -1363,8 +1363,12 @@ class RoutesMixin:
         return self._json(_ZX.train_service.clean_samples())
 
     def _p_api_train_rate(self, path):
-        d = self._read_json()
-        _ZX.train_service.rate(d.get("id"), int(d.get("score", 0)))
+        d = self._read_obj()
+        try:
+            score = int(d.get("score", 0))
+        except Exception:
+            return self._json({"ok": False, "error": "score 需要整数"}, 400)
+        _ZX.train_service.rate(d.get("id"), score)
         return self._json({"ok": True})
 
     def _p_api_train_export(self, path):
@@ -1372,20 +1376,20 @@ class RoutesMixin:
         return self._json({"ok": True, "count": n, "path": _ZX.train_service.chatml_file})
 
     def _p_api_train_start(self, path):
-        d = self._read_json()
+        d = self._read_obj()
         return self._json(_ZX.train_service.start(int(d.get("rank", 8))))
 
     def _p_api_train_stop(self, path):
         return self._json(_ZX.train_service.stop())
 
     def _p_api_train_toggle(self, path):
-        d = self._read_json()
+        d = self._read_obj()
         _ZX.CFG["train_enabled"] = bool(d.get("enabled"))
         _ZX.save_json_atomic(_ZX.CONFIG_FILE, _ZX.CFG)
         return self._json({"ok": True, "enabled": _ZX.CFG["train_enabled"]})
 
     def _p_api_train_apply_lora(self, path):
-        d = self._read_json()
+        d = self._read_obj()
         enable = bool(d.get("enable"))
         # 明确区分“成功挂载”和“没有 LoRA 文件”，否则前端拿到永远存在的
         # lora_path 键（值为 ""）会提示“已挂载”，而实际什么都没挂。

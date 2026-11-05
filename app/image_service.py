@@ -13,6 +13,7 @@
 
 import json
 import os
+import socket
 import subprocess
 import sys
 import threading
@@ -33,6 +34,12 @@ DEFAULT_NEGATIVE = "低质量, 模糊, 畸形, 多余手指, 水印, 文字"
 _lock = threading.Lock()
 _proc = None            # 我们启动的 Forge 进程句柄
 
+# 本机 loopback 上「端口没开」的 connect 实测要 ~2043ms 才返回 10061（不是毫秒级拒绝），
+# 而 /api/image/status 每次都要问两次端口，于是空跑一次要 4 秒。这里给结果加一层短 TTL 缓存：
+# 正/负结果都缓存，UI 轮询就不会每次都付这笔钱；真的启停最多晚 2 秒才反映出来。
+_UP_CACHE = {"port": None, "ts": 0.0, "ok": False}
+_UP_TTL = 2.0
+
 
 def configured():
     return os.path.exists(FORGE_PY) and os.path.exists(os.path.join(FORGE_WEBUI, "launch.py"))
@@ -52,10 +59,28 @@ def list_models():
     return sorted(set(out))
 
 
-def is_up(port=DEFAULT_PORT, timeout=3):
+def is_up(port=DEFAULT_PORT, timeout=3, cached=False):
     """WebUI 是否已起来（含 API 路由）。
     注意：只看端口/根路径是不够的 —— 那时 --api 的路由还没注册，
-    调用 /sdapi/* 会得到 404。这里必须确认 API 真的可用。"""
+    调用 /sdapi/* 会得到 404。这里必须确认 API 真的可用。
+    cached=True 时结果留 _UP_TTL 秒：轮询路径用这个，启停路径（start/wait）用默认的实时探测。"""
+    now = time.time()
+    if cached and _UP_CACHE["port"] == port and (now - _UP_CACHE["ts"]) < _UP_TTL:
+        return _UP_CACHE["ok"]
+    ok = _probe_up(port, timeout)
+    if cached:
+        _UP_CACHE.update({"port": port, "ts": now, "ok": ok})
+    return ok
+
+
+def _probe_up(port, timeout):
+    # 先用短超时的 TCP 探测挡一道：本机端口没开时要 ~2 秒才回 10061（防火墙），
+    # 两个 HTTP 探测各付一次就是 4 秒。端口都不通，HTTP 一定不通，直接判定未启动。
+    try:
+        s = socket.create_connection(("127.0.0.1", int(port)), timeout=min(0.8, timeout))
+        s.close()
+    except Exception:
+        return False
     try:
         with urllib.request.urlopen(f"http://127.0.0.1:{port}/internal/ping", timeout=timeout) as r:
             if r.status == 200:
@@ -138,7 +163,7 @@ def start(port=DEFAULT_PORT, log_path=None, wait=420):
 def status(port=DEFAULT_PORT):
     return {
         "configured": configured(),
-        "running": is_up(port),
+        "running": is_up(port, cached=True),
         "port": port,
         "models": list_models(),
         "default_model": DEFAULT_MODEL,
@@ -214,7 +239,7 @@ def stop(port=DEFAULT_PORT):
         # 兜底：按命令行找 Forge（launch.py + webui 目录），不碰其它 python
         ps = ("Get-CimInstance Win32_Process -Filter \"Name='python.exe'\" | "
               "Where-Object { $_.CommandLine -like '*launch.py*' -and "
-              "$_.CommandLine -like '*qwen*forge*' } | "
+              "$_.CommandLine -like '*forge*' } | "
               "ForEach-Object { Stop-Process -Id $_.ProcessId -Force; $_.ProcessId }")
         try:
             out = subprocess.run(["powershell", "-NoProfile", "-Command", ps],

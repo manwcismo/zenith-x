@@ -349,7 +349,9 @@ for _n in range(1, 25):
     _VK["f%d" % _n] = 0x70 + _n - 1
 for _n in range(0, 10):
     _VK["numpad%d" % _n] = 0x60 + _n
-_VK.update({"-": 0xBD, "=": 0xBB, "[": 0xDB, "]": 0xDC, "\\": 0xDE, ";": 0xBA,
+# 0xDB=VK_OEM_4 左方括号，0xDC=VK_OEM_5 反斜杠，0xDD=VK_OEM_6 右方括号，0xDE=VK_OEM_7 单引号。
+# 以前右方括号写成 0xDC、反斜杠写成 0xDE：敲右方括号会打出反斜杠，敲反斜杠会打出单引号。
+_VK.update({"-": 0xBD, "=": 0xBB, "[": 0xDB, "]": 0xDD, "\\": 0xDC, ";": 0xBA,
             "'": 0xDE, ",": 0xBC, ".": 0xBE, "/": 0xBF, "`": 0xC0})
 # 只有"第二套扫描码"的键才需要 KEYEVENTF_EXTENDEDKEY。
 # Ctrl/Shift/Alt 必须留空：给它们加扩展位会被系统当成右手的键，

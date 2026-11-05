@@ -805,7 +805,8 @@ function newBokeh() {
     vx: rr(-10, 10), vy: rr(-6, 6), st: rnd() < 0.3 ? rr(2, 5) : 1, ph: rnd() * TAU };
 }
 function drawBokeh(dt) {
-  const n = Math.round(C.bokeh);
+  // 双重保险：即便参数被别的路径写坏，这里也不会无限 push，更不会用负数长度抛 RangeError
+  const n = Math.max(0, Math.min(400, Math.round(C.bokeh) || 0));
   while (bokehs.length < n) bokehs.push(newBokeh());
   if (bokehs.length > n) bokehs.length = n;
   if (!n) return;
@@ -1481,10 +1482,19 @@ function applyRebuilds() {
   rebuildQ.clear();
 }
 function setParam(k, v, silent) {
+  // 外部消息能送任意键值进来，所以这里必须自己把关：只认 PARAMS 里存在的键，
+  // 数值一律夹在滑杆的 [min,max] 之间。少了这一步，{halo:'param',k:'bokeh',v:1e9}
+  // 会让 drawBokeh 在下一帧往数组里塞十亿个对象，页面直接冻死。
+  const p = PARAMS.find(row => row[0] === k);
+  if (!p) return;
+  if (typeof p[2] === 'number' && typeof p[3] === 'number') {
+    v = Number(v);
+    if (!isFinite(v)) v = p[2];
+    v = Math.max(p[2], Math.min(p[3], v));
+  }
   C[k] = v;
   if (k === 'scan') document.body.classList.toggle('noscan', !v);
-  const p = PARAMS.find(p => p[0] === k);
-  if (p && p[6]) { rebuildQ.add(p[6]); clearTimeout(rebuildT); rebuildT = setTimeout(applyRebuilds, 250); }
+  if (p[6]) { rebuildQ.add(p[6]); clearTimeout(rebuildT); rebuildT = setTimeout(applyRebuilds, 250); }
   if (!silent) saveCfg();
 }
 function loadPreset(name, values) {
@@ -1788,6 +1798,7 @@ document.addEventListener('keydown', e => {
   };
 
   window.addEventListener('message', function (e) {
+    if (e.source !== window.parent) return;   // 只认父窗口的调参指令
     var d = e.data;
     if (!d || d.halo === undefined) return;
     try {

@@ -120,7 +120,13 @@ class KB(object):
         qt = _tokens(q)
         if not qt:
             return {"ok": True, "hits": [], "text": ""}
-        docs = [self.docs[doc_id]] if (doc_id and doc_id in self.docs) else list(self.docs.values())
+        if doc_id:
+            # 指定了文档就必须只查这一篇；文档刚被删掉时回空，不能悄悄退化成整库检索
+            if doc_id not in self.docs:
+                return {"ok": True, "hits": [], "text": ""}
+            docs = [self.docs[doc_id]]
+        else:
+            docs = list(self.docs.values())
         if not docs:
             return {"ok": True, "hits": [], "text": ""}
 

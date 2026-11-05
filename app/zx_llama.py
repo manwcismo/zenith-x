@@ -662,8 +662,11 @@ class LlamaServerManager:
             "tune_ncmoe": int((self.last_plan or {}).get("ncmoe") or 0),
             # 空闲卸载：前端据此显示"还有多久自动释放"
             "idle_unload_min": int(_ZX.CFG.get("idle_unload_min") or 0),
+            # 基线只认「本进程启动时刻 / 最近一次活跃」；两者都没有（例如服务是外部拉起的）
+            # 时不能拿 epoch 0 当基线，否则会算出 1.79e9 秒这种离谱的空闲时长。
             "idle_seconds": int(_ZX.time.time() - max(self.last_active or 0, self.started_at or 0))
-                            if (self.is_running or self.is_port_open()) else 0,
+                            if ((self.is_running or self.is_port_open())
+                                and max(self.last_active or 0, self.started_at or 0) > 0) else 0,
             "unloaded_reason": self.unloaded_reason,
             # 连续快速崩溃放弃重启后置位：前端据此显示"启动失败"而不是永远"加载中"
             "crashed": self._crash_count >= 3

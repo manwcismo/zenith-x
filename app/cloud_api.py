@@ -16,6 +16,7 @@
 import json
 import os
 import re
+import tempfile
 import time
 import uuid
 import urllib.request
@@ -45,12 +46,21 @@ def store_path():
 def _atomic_write(path, obj):
     d = os.path.dirname(path) or "."
     os.makedirs(d, exist_ok=True)
-    tmp = path + ".tmp%d" % os.getpid()
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(obj, f, ensure_ascii=False, indent=2)
-        f.flush()
-        os.fsync(f.fileno())
-    os.replace(tmp, path)
+    # 每次用独立临时文件：同一进程里两个请求同时保存时，按 pid 命名会撞同一个路径，
+    # 一个线程可能 os.replace 掉另一个线程写到一半的内容。
+    fd, tmp = tempfile.mkstemp(prefix=".tmp_", suffix=".json", dir=d)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(obj, f, ensure_ascii=False, indent=2)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, path)
+    except Exception:
+        try:
+            os.unlink(tmp)
+        except Exception:
+            pass
+        raise
 
 
 # ===== 厂商预设：省得用户记那一长串域名 =====
