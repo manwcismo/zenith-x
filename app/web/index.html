@@ -1304,14 +1304,15 @@ body.ck-imm #winbar,body.ck-imm #wbG,body.ck-imm #wbR,body.ck-imm #wbB{display:n
 .ck-viz-c{background:radial-gradient(120% 90% at 50% 120%,#0d0f15,#06070a 72%);
   /* 两边那两块面板删了。环按原来的长宽比居中，窗口再宽环也不会被拉成 panoram 条 */
   width:100%;height:100%}
-/* 原生 HALOFLUX：铺满整个中栏，不吃鼠标事件（驾驶舱自己的文字浮在上层） */
+/* 原生 HALOFLUX：铺满整个中栏。环本身要接鼠标（拖拽 / 悬停 / 滚轮 / 点击钉住），
+   所以 iframe 收事件；压在它上面的 .ck-code 文字屏仍然先拿到指针（DOM 顺序在后）。 */
 /* 画质靠"降内部分辨率 + CSS 放大"：iframe 的布局尺寸缩到 100%/hres，
    再由 transform 放回原尺寸。像素数按平方下降（0.7 → 只有 49%），
    而 HALOFLUX 本身就是一堆模糊光晕，放大后肉眼几乎分不出来。 */
 .ck-halo{position:absolute;top:0;left:0;border:0;display:none;
   width:100%;height:100%;transform-origin:0 0;
   background:#06070a;pointer-events:none}
-.ck-viz-c.halo-on .ck-halo{display:block}
+.ck-viz-c.halo-on .ck-halo{display:block;pointer-events:auto}
 .ck-viz-c.halo-on canvas#ckArc{display:none}
 
 /* ===== 中央视觉 · 读数 HUD =====
