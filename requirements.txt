@@ -1,0 +1,25 @@
+# ZENITH-X 运行依赖
+#
+# 安装（Windows，Python 3.10+）：
+#     python -m pip install -r requirements.txt
+#
+# 说明：
+# 1. 主程序（对话 / 路由 / 文件 / 插件）只依赖标准库 + pywebview，其余按需。
+# 2. 下面每一项都是"导入失败会静默降级某个功能"的可选依赖，
+#    已在代码里用 try/except 包住；缺了不会起不来，但功能会少一块。
+#    所以这里全部列出来，让人一眼看清"装全了能得到什么"。
+# 3. 训练相关依赖体积巨大（torch 全家桶），单独放 requirements-train.txt。
+
+# ---- 桌面壳（缺了自动退化为浏览器版 --web）----
+pywebview>=4.0
+
+# ---- 屏幕读取 / 截图 OCR ----
+Pillow>=9.0
+pywin32>=305; sys_platform == "win32"
+comtypes>=1.2; sys_platform == "win32"
+
+# ---- 图像 / 视频处理 ----
+opencv-python>=4.8
+
+# 注：GPU 指标不需要任何 pip 包。zx_gpu.py 用 ctypes 直调驱动自带的 nvml.dll，
+#     打不开时才退回 nvidia-smi 子进程，两条路都只依赖系统本身。

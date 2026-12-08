@@ -1,4 +1,4 @@
-# 千问助手 · 安装「模型常驻 + 开机自启」
+﻿# 千问助手 · 安装「模型常驻 + 开机自启」
 # 作用：登录 Windows 后自动在后台把模型加载好，之后打开千问助手就是秒开。
 # 不需要管理员权限（放在当前用户的启动文件夹里）。
 #
@@ -9,10 +9,41 @@ param([switch]$Uninstall, [int]$IdleMinutes = 0)
 
 $ErrorActionPreference = 'Stop'
 
-$AppDir   = 'C:\zenith\app'
+# 路径一律相对本脚本推导。以前写死 C:\zenith\app 与某个人的 conda 解释器，
+# 换台机器（或把程序装进 %LOCALAPPDATA%）就会指向不存在的路径，
+# 而 pythonw 不弹窗 —— 用户只会看到"开机自启没生效"。
+$RootDir  = if ($PSScriptRoot) { $PSScriptRoot } else { Split-Path -Parent $MyInvocation.MyCommand.Path }
+$AppDir   = Join-Path $RootDir 'app'
 $KeepPy   = Join-Path $AppDir 'keepalive.py'
-$Pythonw  = 'C:\Users\adong\miniconda3\pythonw.exe'
 $KeepCfg  = Join-Path $AppDir 'zx_data\model_keepalive.json'
+
+# 解释器探测：与 ZENITH-X.bat 保持同一套优先级，避免两处规则打架。
+function Find-PythonExe {
+  $cands = @()
+  if ($env:ZX_PYTHON) { $cands += $env:ZX_PYTHON }
+  $cmd = Get-Command python.exe -ErrorAction SilentlyContinue
+  if ($cmd) { $cands += $cmd.Source }
+  try {
+    $p = & py -3 -c "import sys;print(sys.executable)" 2>$null
+    if ($LASTEXITCODE -eq 0 -and $p) { $cands += ([string]$p).Trim() }
+  } catch { }
+  foreach ($v in @('313','312','311','310')) {
+    $cands += (Join-Path $env:LOCALAPPDATA ('Programs\Python\Python' + $v + '\python.exe'))
+    $cands += (Join-Path $env:ProgramFiles ('Python' + $v + '\python.exe'))
+  }
+  foreach ($c in $cands) {
+    if ($c -and (Test-Path $c)) { return $c }
+  }
+  return $null
+}
+
+$PyExe = Find-PythonExe
+if (-not $PyExe) {
+  Write-Error 'Python 3.10+ not found. Install it first, or set ZX_PYTHON.'
+  exit 2
+}
+$Pythonw = Join-Path (Split-Path $PyExe -Parent) 'pythonw.exe'
+if (-not (Test-Path $Pythonw)) { $Pythonw = $PyExe }
 $Startup  = [Environment]::GetFolderPath('Startup')
 $Link     = Join-Path $Startup '千问助手-模型常驻.lnk'
 

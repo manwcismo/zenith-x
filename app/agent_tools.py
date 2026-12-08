@@ -267,7 +267,14 @@ def check_command(cmd, tier, workdir):
         head = argv[0].lower()
         if head.endswith(".exe"):
             head = head[:-4]
-        if head in CMD_BUILTINS and not shutil.which(argv[0]):
+        # 只要目标是 cmd 内建，就必须过审计 —— 判据里不能再掺 shutil.which()。
+        # 原来的写法是 `head in CMD_BUILTINS and not shutil.which(argv[0])`，
+        # 而 PATH 里完全可能有一个同名 exe（本机装了 Git，echo/type 会命中
+        # PortableGit 的 coreutils），于是审计被整段跳过：
+        #   "echo hi > out.txt" 判为允许 → 实际以 shell=False 执行 echo.exe，
+        #   ">" 被当成普通参数，文件根本没生成，模型却以为重定向成功了。
+        # 内建命中就审计，行为与 PATH 无关，也和工具说明里"不支持管道/重定向"一致。
+        if head in CMD_BUILTINS:
             return _audit_for_cmd(cmd, workdir)
         if not shutil.which(argv[0]) and not _under(argv[0], workdir):
             return False, ("找不到可执行文件 %s。工作区权限下只能运行 PATH 里的程序"

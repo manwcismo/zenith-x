@@ -1,0 +1,16 @@
+# ZENITH-X 训练依赖（LoRA 微调）
+#
+# 只有设置里打开「训练」才需要装这一套，体积约 3–5 GB（CUDA 版 torch 占大头）。
+# 主程序不导入这些包；zx_train.py 里全部是函数内 import，缺了只是训练页不可用。
+#
+#     python -m pip install -r requirements-train.txt
+#
+# CUDA 版本要匹配本机驱动。若默认源装成了 CPU 版，按官方索引重装，例如：
+#     pip install torch --index-url https://download.pytorch.org/whl/cu124
+
+torch>=2.1
+transformers>=4.40
+datasets>=2.18
+peft>=0.10
+trl>=0.9
+accelerate>=0.30

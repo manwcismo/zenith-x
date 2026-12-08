@@ -1492,11 +1492,8 @@ class Handler(RoutesMixin, BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = urllib.parse.urlparse(self.path).path
-        try:
-            if not self._host_ok():
-                return self._json({"error": "bad host"}, 403)
-        except Exception:
-            logging.error('_host_ok 崩溃: ' + traceback.format_exc())
+        if not self._guard():
+            return
         _name = _get_dispatch(path)
         if _name is not None:
             return getattr(self, _name)(path)
@@ -1565,6 +1562,44 @@ class Handler(RoutesMixin, BaseHTTPRequestHandler):
             return False
         return True
 
+    def _deny(self, reason, detail=""):
+        """统一的入口拒绝：记一条能定位的日志，回 403，返回 False。
+
+        以前 do_GET 与 _do_post_impl 各写一遍 403，写法还不一样，
+        结果 POST 那边漏了 return —— 日志里写着"拒绝"，请求却继续往下走。
+        收敛成一个函数之后，"拒绝"只有一种写法。
+        """
+        logging.warning(
+            "拒绝请求 %s %s：%s%s | Host=%r Origin=%r",
+            getattr(self, "command", "?"), getattr(self, "path", "?"), reason,
+            ("（%s）" % detail) if detail else "",
+            self.headers.get("Host"), self.headers.get("Origin"),
+        )
+        self._json({"error": reason}, 403)
+        return False
+
+    def _guard(self, check_origin=False):
+        """入口守卫，通过返回 True。
+
+        GET 只查 Host；POST 先查 Origin 再查 Host（两道都必须真的拦住）。
+        两个校验器自身抛异常时一律拒绝（fail-closed）——它们只做字符串比较，
+        正常情况下不会抛；真抛了说明状态已经不可信，放行比拒绝危险得多。
+        """
+        if check_origin:
+            try:
+                if not self._origin_ok():
+                    return self._deny("cross-origin request rejected")
+            except Exception as e:
+                logging.error('_origin_ok 崩溃: ' + traceback.format_exc())
+                return self._deny("origin check failed", repr(e))
+        try:
+            if not self._host_ok():
+                return self._deny("bad host")
+        except Exception as e:
+            logging.error('_host_ok 崩溃: ' + traceback.format_exc())
+            return self._deny("host check failed", repr(e))
+        return True
+
 
     def do_POST(self):
         try:
@@ -1577,15 +1612,11 @@ class Handler(RoutesMixin, BaseHTTPRequestHandler):
                 pass
     def _do_post_impl(self):
         path = urllib.parse.urlparse(self.path).path
-        try:
-            ok_origin = self._origin_ok()
-        except Exception:
-            logging.error('_origin_ok 崩溃: ' + traceback.format_exc())
-            raise
-        if not ok_origin:
-            return self._json({"error": "cross-origin request rejected"}, 403)
-        if not self._host_ok():
-            logging.warning('拒绝非回环 Host 的请求: ' + str(self.headers.get('Host')))
+        # Origin + Host 两道都在 _guard 里，且都会真的拒绝。
+        # 这里以前是 "if not self._host_ok(): logging.warning(...)" —— 只记日志不 return，
+        # 等于 70 个 POST 分支的 DNS 重绑定防护形同虚设。
+        if not self._guard(check_origin=True):
+            return
         try:
             # 插件子系统：工具执行（/api/plugins/run）和开关都是 POST，必须在这里先分流，
             # 否则会一路落到最后的 404。handle() 返回 True 表示它已经写出响应。

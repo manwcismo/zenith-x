@@ -6,6 +6,7 @@
 """
 import os
 import shutil
+import subprocess
 import sys
 import winreg
 
@@ -19,9 +20,60 @@ LOCAL = os.environ.get("LOCALAPPDATA", os.path.expanduser("~"))
 INSTALL_DIR = os.path.join(LOCAL, "Programs", APP_NAME)
 APP_DIR = os.path.join(INSTALL_DIR, "app")
 DATA_DIR = os.path.join(LOCAL, APP_NAME, "data")
-PYTHONW = r"C:\Users\adong\miniconda3\pythonw.exe"
-PYTHON = r"C:\Users\adong\miniconda3\python.exe"
 UNINSTALL_PY = os.path.join(INSTALL_DIR, "uninstall.py")
+
+
+def _pick_python():
+    """找出可用的 Python 解释器，返回 (python.exe, pythonw.exe)。
+
+    以前这里是两行写死的 C:\\Users\\adong\\miniconda3\\pythonw.exe ——
+    安装器于是只对作者本机有效：换台机器快捷方式指向不存在的路径，
+    而 pythonw 不弹窗，双击后什么都不会发生，连报错都看不到。
+
+    优先级：安装器自己用的解释器 > PATH > py 启动器 > 常见安装位置。
+    安装器本身就是用 Python 跑的，sys.executable 永远是最可靠的那个。
+    """
+    cands = []
+
+    exe = sys.executable or ""
+    if exe:
+        cands.append(exe)
+
+    for name in ("python.exe", "pythonw.exe"):
+        found = shutil.which(name)
+        if found:
+            cands.append(found)
+
+    # py 启动器：Windows 官方安装包默认会装，能问到真实解释器路径
+    try:
+        out = subprocess.run(["py", "-3", "-c", "import sys;print(sys.executable)"],
+                             capture_output=True, text=True, timeout=15)
+        if out.returncode == 0 and out.stdout.strip():
+            cands.append(out.stdout.strip())
+    except Exception:
+        pass
+
+    local = os.environ.get("LOCALAPPDATA", "")
+    for ver in ("313", "312", "311", "310"):
+        cands.append(os.path.join(local, "Programs", "Python", "Python" + ver, "python.exe"))
+        cands.append(os.path.join(r"C:\Program Files", "Python" + ver, "python.exe"))
+
+    for path in cands:
+        if not path or not os.path.isfile(path):
+            continue
+        if not os.path.basename(path).lower().startswith("python"):
+            continue
+        py = path
+        # 传进来的是 pythonw 就反推 python，反过来也一样；两个都要能用
+        pyw = os.path.join(os.path.dirname(py),
+                           "pythonw.exe" if py.lower().endswith("python.exe") else "python.exe")
+        if not os.path.isfile(pyw):
+            pyw = py
+        return py, pyw
+    return "", ""
+
+
+PYTHON, PYTHONW = _pick_python()
 
 SKIP_DIRS = {"__pycache__", "zx_data", "_attic"}
 SKIP_PREFIX = ("_", ".ep", ".git")
@@ -133,7 +185,16 @@ def register_uninstall():
 
 
 def main():
+    # 找不到解释器就别往下装了：快捷方式会指向空路径，
+    # 用户双击后既没窗口也没报错，只会以为"装坏了"。
+    if not PYTHON or not os.path.isfile(PYTHON):
+        log("[!] 没有找到可用的 Python 解释器，安装中止。")
+        log("    请先安装 Python 3.10 或更高版本，安装时勾选"
+            " \"Add python.exe to PATH\"，然后重新运行安装器。")
+        raise SystemExit(2)
+
     log("[1/6] 创建目录")
+    log("      解释器: " + PYTHON)
     os.makedirs(INSTALL_DIR, exist_ok=True)
     copy_app()
     seed_data()
