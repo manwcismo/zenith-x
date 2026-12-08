@@ -1827,6 +1827,96 @@ window.addEventListener('unhandledrejection', function(e){
         return;
       }
       // --zxmascot：活体吉祥物（眨眼/戳一戳/使用情况/无人机）
+      /* --zxweb：联网搜索验收 —— 设置开关、工具是否暴露、卡片长什么样 */
+      if (mode === 'zxweb') {
+        setTimeout(function () {
+          try {
+            var _ag = document.getElementById('authGate');
+            if (_ag) _ag.classList.add('hide');
+            var o = {};
+            o.webMode = (typeof settings !== 'undefined') ? settings.webMode : '?';
+            var defs = [];
+            try { defs = (typeof toolDefs === 'function') ? toolDefs() : []; } catch (e) { o.defErr = String(e) }
+            o.toolCount = defs.length;
+            o.hasSearch = defs.some(function (d) { return d.function && d.function.name === 'web_search' });
+            o.hasFetch = defs.some(function (d) { return d.function && d.function.name === 'fetch_url' });
+            o.settingEl = !!document.getElementById('setWebMode');
+            o.proxyEl = !!document.getElementById('setWebProxy');
+            o.regionEl = !!document.getElementById('setWebRegion');
+            o.regionVal = (document.getElementById('setWebRegion')||{}).value || '?';
+            /* 工具条上的一键开关 */
+            var wb = document.getElementById('webModeBtn');
+            o.webBtn = !!wb;
+            o.webBtnOn = wb ? wb.classList.contains('web-on') : '?';
+            o.webBtnTitle = wb ? wb.title.slice(0, 24) : '?';
+            if (wb) { toggleWebMode(); o.afterToggle = wb.classList.contains('web-on'); toggleWebMode(); }
+            /* 系统提示词里到底有没有写"该联网"这件事 */
+            try {
+              var wp = (typeof webPromptBlock === 'function') ? webPromptBlock() : '';
+              o.promptLen = wp.length;
+              o.promptHasRule = wp.indexOf('web_search') >= 0 && wp.indexOf('不要凭印象编') >= 0;
+            } catch (e) { o.prompt = 'ERR ' + e }
+
+            var host = document.createElement('div');
+            host.id = 'zxWebProbe';
+            host.style.cssText = 'position:fixed;left:50%;top:70px;transform:translateX(-50%);'
+              + 'width:600px;max-height:80vh;overflow:auto;z-index:99999;';
+            document.body.appendChild(host);
+
+            /* ① 正常搜索：结果列表 + 可点来源 */
+            toolCardGeneric(host, 'web_search', { query: '苏州 园林 门票' }, {
+              ok: true, query: '苏州 园林 门票', engine: 'Bing', count: 3,
+              seconds: 0.4, cached: false,
+              results: [
+                { title: '苏州市实行政府指导价的景区门票价格一览表（2026年4月8日更新）',
+                  site: 'fg.suzhou.gov.cn', url: 'https://fg.suzhou.gov.cn/',
+                  snippet: '苏州市实行政府指导价的景区门票价格一览表，含拙政园、留园、虎丘等主要园林的旺季与淡季票价与优惠对象。' },
+                { title: '门票价格 - 苏州市园林局', site: 'ylj.suzhou.gov.cn',
+                  url: 'https://ylj.suzhou.gov.cn/',
+                  snippet: '苏州园林和绿化综合信息网，推介苏州园林旅游各项特色活动，展示世界文化遗产苏州古典园林的保护成果。' },
+                { title: '苏州园林门票联票攻略｜一张票省 80 元', site: 'toutiao.com',
+                  url: 'https://www.toutiao.com/', snippet: '买了 5 个园林的单票花了 280 元，后来才知道联票只要 200 元。' }
+              ]
+            });
+
+            /* ② 没代理时的能力边界提示 */
+            toolCardGeneric(host, 'web_search', { query: 'who won the 2026 world cup' }, {
+              ok: true, query: 'who won the 2026 world cup', engine: 'Bing', count: 1,
+              seconds: 1.1, region: 'auto', global_ok: false, limited: true,
+              limited_note: '当前没有配置代理，通用英文搜索拿不到真正的全球结果（Google / DuckDuckGo / 维基百科均不可达）。',
+              results: [{ title: 'won是什么意思_won的翻译', site: 'iciba.com',
+                          url: 'https://www.iciba.com/', snippet: '词典释义…' }]
+            });
+
+            /* ③ 搜偏了：应该出现黄色警告，而不是假装一切正常 */
+            toolCardGeneric(host, 'web_search', { query: '南京大屠杀 遇难人数' }, {
+              ok: true, query: '南京大屠杀 遇难人数', engine: 'Bing', count: 1,
+              seconds: 0.5, weak: true,
+              results: [{ title: '南京市_百度百科', site: 'baike.baidu.com',
+                          url: 'https://baike.baidu.com/', snippet: '清代顺治二年（1645年）…' }]
+            });
+
+            /* ③ 彻底失败：要给人话，不是堆栈 */
+            toolCardGeneric(host, 'web_search', { query: '某个搜不到的问题' }, {
+              ok: false, error: '被引擎的人机验证拦住了（返回 5182 字节）'
+            });
+
+            /* ④ 她"出门"的样子 */
+            try { if (window.zxskelapi) zxskelapi.react('search') } catch (e) {}
+            try { if (window.zxpersonaapi) zxpersonaapi.say('我去查一下～', 6000) } catch (e) {}
+
+            setTimeout(function () {
+              o.cards = host.querySelectorAll('.tool-card').length;
+              o.links = host.querySelectorAll('a[target="_blank"]').length;
+              o.warn = host.innerHTML.indexOf('可能偏了') >= 0 || host.innerHTML.indexOf('不一定对题') >= 0;
+              o.mood = window.zxskelapi ? window.zxskelapi.state().mood : '?';
+              o.errs = (window.__ERR || []).slice(0, 4);
+              __probe(o);
+            }, 600);
+          } catch (e) { __probe({ err: String(e && e.stack || e).slice(0, 300) }) }
+        }, 900);
+        return;
+      }
       /* --zxskel：2D 骨骼验收 —— 部件挂上了没、背景有没有串到骨架屏、
          动画是不是真的在跑、点一下会不会眯眼笑 + Q 弹 */
       if (mode === 'zxskel') {
@@ -4492,7 +4582,7 @@ def main():
         ("effort1", "--effort1"), ("effort", "--effort"), ("halo", "--halo"),
         ("cloudset", "--cloudset"), ("cloud", "--cloud"), ("lock", "--lock"),
         ("empty", "--empty"), ("sh", "--sh"), ("focus", "--focus"), ("prompts", "--prompts"), ("theme", "--theme"), ("stats", "--stats"), ("keys", "--keys"), ("logs", "--logs"), ("ntf", "--ntf"), ("snap", "--snap"), ("tshare", "--tshare"), ("health", "--health"), ("sfind", "--sfind"), ("mx", "--mx"), ("drafts", "--drafts"), ("draftsview", "--draftsview"), ("fold", "--fold"), ("bm", "--bm"), ("exp", "--exp"), ("codetest", "--codetest"), ("maxfx", "--maxfx"), ("fonts", "--fonts"),
-        ("cmdfilter", "--cmdfilter"), ("cmd", "--cmd"), ("cmdgroup", "--cmdgroup"), ("setsearch", "--setsearch"), ("diff", "--diff"), ("fw", "--fw"), ("tpl", "--tpl"), ("bulk", "--bulk"), ("rate", "--rate"), ("cx", "--cx"), ("xp", "--xp"), ("calc", "--calc"), ("an", "--an"), ("prev", "--prev"), ("rev", "--rev"), ("pltag", "--pltag"), ("exp2", "--exp2"), ("jk", "--jk"), ("dfimp", "--dfimp"), ("gsnote", "--gsnote"), ("w10", "--w10"), ("sdc", "--sdc"), ("ttsctl", "--ttsctl"), ("snapr", "--snapr"), ("ntfgo", "--ntfgo"), ("trate", "--trate"), ("plpin", "--plpin"), ("expmem", "--expmem"), ("tf", "--tf"), ("tagc", "--tagc"), ("mute", "--mute"), ("card", "--card"), ("thumb", "--thumb"), ("hudact", "--hudact"), ("n16", "--n16"), ("n18", "--n18"), ("n19", "--n19"), ("n19rev", "--n19rev"), ("n20", "--n20"), ("n20rev", "--n20rev"), ("n20lib", "--n20lib"), ("n20card", "--n20card"), ("zx7", "--zx7"), ("zxpages", "--zxpages"), ("zxfps", "--zxfps"), ("zxcap", "--zxcap"), ("zxmascot2", "--zxmascot2"), ("zxreset", "--zxreset"), ("zxskel", "--zxskel"), ("zxmascot", "--zxmascot"), ("zxfix", "--zxfix"), ("zxtheme", "--zxtheme"), ("zxlock", "--zxlock"), ("zxasset", "--zxasset"), ("zx8", "--zx8"), ("zxclose", "--zxclose"), ("zx7shot", "--zx7shot"), ("zx7sel", "--zx7sel"), ("zxthink3", "--zxthink3"), ("zxthink2", "--zxthink2"), ("zxcode", "--zxcode"), ("zxgal2", "--zxgal2"), ("zxgal", "--zxgal"), ("zxthink", "--zxthink"), ("zxbtn", "--zxbtn"), ("zxw", "--zxw"), ("zxchat", "--zxchat"), ("pin17", "--pin17"), ("merge17", "--merge17"),
+        ("cmdfilter", "--cmdfilter"), ("cmd", "--cmd"), ("cmdgroup", "--cmdgroup"), ("setsearch", "--setsearch"), ("diff", "--diff"), ("fw", "--fw"), ("tpl", "--tpl"), ("bulk", "--bulk"), ("rate", "--rate"), ("cx", "--cx"), ("xp", "--xp"), ("calc", "--calc"), ("an", "--an"), ("prev", "--prev"), ("rev", "--rev"), ("pltag", "--pltag"), ("exp2", "--exp2"), ("jk", "--jk"), ("dfimp", "--dfimp"), ("gsnote", "--gsnote"), ("w10", "--w10"), ("sdc", "--sdc"), ("ttsctl", "--ttsctl"), ("snapr", "--snapr"), ("ntfgo", "--ntfgo"), ("trate", "--trate"), ("plpin", "--plpin"), ("expmem", "--expmem"), ("tf", "--tf"), ("tagc", "--tagc"), ("mute", "--mute"), ("card", "--card"), ("thumb", "--thumb"), ("hudact", "--hudact"), ("n16", "--n16"), ("n18", "--n18"), ("n19", "--n19"), ("n19rev", "--n19rev"), ("n20", "--n20"), ("n20rev", "--n20rev"), ("n20lib", "--n20lib"), ("n20card", "--n20card"), ("zx7", "--zx7"), ("zxpages", "--zxpages"), ("zxfps", "--zxfps"), ("zxcap", "--zxcap"), ("zxmascot2", "--zxmascot2"), ("zxreset", "--zxreset"), ("zxweb", "--zxweb"), ("zxskel", "--zxskel"), ("zxmascot", "--zxmascot"), ("zxfix", "--zxfix"), ("zxtheme", "--zxtheme"), ("zxlock", "--zxlock"), ("zxasset", "--zxasset"), ("zx8", "--zx8"), ("zxclose", "--zxclose"), ("zx7shot", "--zx7shot"), ("zx7sel", "--zx7sel"), ("zxthink3", "--zxthink3"), ("zxthink2", "--zxthink2"), ("zxcode", "--zxcode"), ("zxgal2", "--zxgal2"), ("zxgal", "--zxgal"), ("zxthink", "--zxthink"), ("zxbtn", "--zxbtn"), ("zxw", "--zxw"), ("zxchat", "--zxchat"), ("pin17", "--pin17"), ("merge17", "--merge17"),
         ("tabs", "--tabs"), ("settingsui", "--settingsui"), ("settings", "--settings"),
     ]
     mode = "chat"

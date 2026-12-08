@@ -6,6 +6,39 @@
 _ZX = None
 
 
+def _read_effort_for_model(effort, model_path):
+    """把界面上选的"推理等级"翻译成**这个模型的 chat template 真正认的词**。
+
+    不同模型认的词不一样，而且一旦对不上就 raise_exception，整个请求直接 400，
+    用户只看到一段 Jinja 堆栈（实测截图里的 "Unexpected reasoning effort"）：
+
+      · gpt-oss / Harmony : minimal / low / medium / high
+      · Qwen3.x           : low / medium / xhigh        ← 没有 high，最高档叫 xhigh
+
+    Qwen3.8 模板源码原文：
+        {%- if resolved_reasoning_effort not in ('xhigh', 'medium', 'low') %}
+            {{- raise_exception('Unexpected reasoning effort ' ~ reasoning_effort ...) }}
+
+    所以"高"要翻成 xhigh；认不出来的模型一律不传，让模型用它自己的默认值 ——
+    宁可不调这个旋钮，也不能让一句参数把整个对话打成 400。
+    """
+    e = (effort or "").strip().lower()
+    if not e:
+        return ""
+    name = _ZX.os.path.basename(model_path or "").lower()
+    if "gpt-oss" in name or "harmony" in name:
+        return e if e in ("minimal", "low", "medium", "high") else ""
+    if "qwen3" in name:
+        if e in ("low", "medium", "xhigh"):
+            return e
+        if e in ("high", "max"):
+            return "xhigh"        # 用户点"高/Max"就是想要最强
+        if e in ("minimal", "off", "none", "关"):
+            return "low"          # Qwen3 没有"不思考"这一档，退到最低
+        return ""
+    return ""                     # 不认识的模型：不传，别赌
+
+
 def bind(host):
     global _ZX
     _ZX = host
@@ -36,7 +69,10 @@ class LlamaServerManager:
     def is_port_open(self, port=None):
         port = port or _ZX.CFG["port"]
         with _ZX.socket.socket(_ZX.socket.AF_INET, _ZX.socket.SOCK_STREAM) as s:
-            s.settimeout(0.5)
+            # 0.25s：回环上已监听的端口 connect 都是毫秒级返回；端口没开时这台机器
+            # （防火墙拦 SYN）要吃满超时才返回，0.5s 就是每探一次白等半秒。
+            # /api/cockpit 前端每秒轮询，status() 里探测次数一多，handler 就常驻卡在探测上。
+            s.settimeout(0.25)
             return s.connect_ex((_ZX.CFG["host"], port)) == 0
 
     def build_cmd(self):
@@ -77,8 +113,10 @@ class LlamaServerManager:
             cmd += ["-fa", "on"]
         if _ZX.CFG["jinja"]:
             cmd += ["--jinja"]
-        if _ZX.CFG["reasoning_effort"]:
-            cmd += ["--reasoning-effort", _ZX.CFG["reasoning_effort"]]
+        _eff = _read_effort_for_model(_ZX.CFG.get("reasoning_effort"),
+                                      _ZX.CFG.get("model_file"))
+        if _eff:
+            cmd += ["--reasoning-effort", _eff]
         # 思考 token 硬预算：-1 不限制，0 立即结束思考，N>0 最多想 N 个 token
         if _ZX.CFG.get("reasoning_budget") is not None:
             cmd += ["--reasoning-budget", str(int(_ZX.CFG["reasoning_budget"]))]
@@ -593,6 +631,50 @@ class LlamaServerManager:
         self._last_id_task = None
         _ZX.logging.info("模型已卸载（%s）", reason)
 
+    def switch_restart(self, wait_release=True):
+        """换模型专用重启：干净地停 → 清端口遗留 → 起新的，全程持有 restarting 互斥。
+
+        为什么不能像以前那样在路由里直接 kill_port_owner() + restart_server()：
+        kill_port_owner() 是"按端口杀进程"，它不会清 self.process 引用，
+        看门狗一看进程没了，就判定成崩溃、安排 5 秒后自动重启；与此同时切换
+        流程自己也在 start_server —— 两个启动撞在一起，一个把另一个踢掉，
+        用户看到的是一次 57 秒的加载里被浪费掉 20 秒（实测 27B 模型）。
+
+        这里先走 stop_server()（它会把 self.process 置空，看门狗就不会误判），
+        再用 kill_port_owner() 兜底清掉外部拉起的遗留实例，最后等端口真的放开。
+        """
+        if self.restarting:
+            _ZX.logging.info("切换模型：已有重启在进行，忽略本次")
+            return False
+        self.restarting = True
+        self._eta_cache = None       # 换了模型，旧的加载耗时估算立刻作废
+
+        def _do():
+            try:
+                self.stop_server()
+                # 换模型先把独立视觉服务停掉：12G 显存跑 27B 主模型本来就没余量，
+                # 视觉服务（8082）还挂着 1.9G 权重的话，新模型加载期大概率 OOM 走降级。
+                try:
+                    _ZX.vision_manager.stop_server()
+                except Exception:
+                    pass
+                self.kill_port_owner()
+                if wait_release:
+                    # 等端口释放，否则 start_server 会走"端口已占用 → 复用"分支，
+                    # 新参数一行都不生效，用户会以为"换了模型没变化"
+                    for _ in range(40):
+                        if not self.is_port_open():
+                            break
+                        _ZX.time.sleep(0.25)
+                self.start_server()
+            except Exception as e:
+                _ZX.logging.error(f"切换模型重启失败: {e}")
+            finally:
+                self.restarting = False
+
+        _ZX.threading.Thread(target=_do, daemon=True).start()
+        return True
+
     def restart_server(self):
         if self.restarting:
             return False
@@ -629,8 +711,28 @@ class LlamaServerManager:
                 v = got
         except Exception:
             pass
+        # 历史均值只代表"上一个模型"。刚从小模型换成 27B 时，那条 3.8 秒的
+        # 旧记录还在，界面就会一直喊"马上就好"，而实际要等将近一分钟。
+        # 所以再按**当前模型体积**给一个下限：实测 1.8G≈4 秒、16.7G≈57 秒，
+        # 大致 3.5 秒/GB（含权重读盘 + 显存搬运 + KV 分配）。
+        try:
+            size_gb = self._model_size_gb()
+            if size_gb:
+                v = max(v, min(180.0, size_gb * 3.5))
+        except Exception:
+            pass
         self._eta_cache = v
         return v
+
+    def _model_size_gb(self):
+        """当前模型的体积（GB）。读不到就返回 0，不猜。"""
+        try:
+            mf = _ZX.CFG.get("model_file") or ""
+            if mf and _ZX.os.path.isfile(mf):
+                return _ZX.os.path.getsize(mf) / float(1024 ** 3)
+        except Exception:
+            pass
+        return 0.0
 
     def _remember_boot(self, seconds):
         """记下这次的真实加载耗时，下次的进度提示就更贴近实际。"""
@@ -646,9 +748,17 @@ class LlamaServerManager:
             _ZX.logging.info("记录加载耗时失败: %s", e)
 
     def status(self):
+        # 端口只探一次。原实现里 running / idle_seconds / loading / load_elapsed
+        # 各自独立调 is_port_open()，模型没起来时一次 status() 要吃 3~6 个探测 ×
+        # 0.5s 超时 —— 而驾驶舱前端每秒轮询一次 cockpit（内部调 status），
+        # 等于把 handler 线程常驻按在探测上。各结果字段与原来完全等价。
+        port_open = self.is_port_open()
+        running = self.is_running or port_open
+        loading = bool(self.started_at and not port_open)
+        _base = max(self.last_active or 0, self.started_at or 0)
         return {
-            "running": self.is_running or self.is_port_open(),
-            "port_open": self.is_port_open(),
+            "running": running,
+            "port_open": port_open,
             "started_at": self.started_at,
             "restarting": self.restarting,
             "ctx_size": _ZX.CFG.get("ctx_size"),
@@ -664,16 +774,14 @@ class LlamaServerManager:
             "idle_unload_min": int(_ZX.CFG.get("idle_unload_min") or 0),
             # 基线只认「本进程启动时刻 / 最近一次活跃」；两者都没有（例如服务是外部拉起的）
             # 时不能拿 epoch 0 当基线，否则会算出 1.79e9 秒这种离谱的空闲时长。
-            "idle_seconds": int(_ZX.time.time() - max(self.last_active or 0, self.started_at or 0))
-                            if ((self.is_running or self.is_port_open())
-                                and max(self.last_active or 0, self.started_at or 0) > 0) else 0,
+            "idle_seconds": int(_ZX.time.time() - _base)
+                            if (running and _base > 0) else 0,
             "unloaded_reason": self.unloaded_reason,
             # 连续快速崩溃放弃重启后置位：前端据此显示"启动失败"而不是永远"加载中"
-            "crashed": self._crash_count >= 3
-                       and not (self.is_running or self.is_port_open()),
+            "crashed": self._crash_count >= 3 and not running,
             # 加载进度：前端据此显示"约还需几秒"，不再写死 11 秒
-            "loading": bool(self.started_at and not self.is_port_open()),
+            "loading": loading,
             "load_elapsed": round(_ZX.time.time() - (self.started_at or _ZX.time.time()), 1)
-                            if (self.started_at and not self.is_port_open()) else 0,
+                            if loading else 0,
             "load_eta": round(self.load_eta(), 1),
         }

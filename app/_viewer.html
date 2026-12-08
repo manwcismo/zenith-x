@@ -34,7 +34,7 @@
   var d3 = new THREE.DirectionalLight(0x88aaff, 0.5); d3.position.set(0, 1, -3); scene.add(d3);
 
   var tip = document.getElementById('tip');
-  new THREE.GLTFLoader().load('/zx_data/models/kizuna.glb', function (gltf) {
+  new THREE.GLTFLoader().load('/models/mascot_eyes_v2.glb', function (gltf) {
     var root = gltf.scene;
     scene.add(root);
 

@@ -473,8 +473,9 @@ blockquote{border-left:3px solid var(--accent);padding:6px 14px;margin:10px 0;co
 .switch-row .sub{font-size:11px;color:var(--text-faint);margin-top:2px}
 .toggle{position:relative;width:40px;height:22px;background:#444;border-radius:11px;transition:background .2s;flex-shrink:0}
 .toggle.on{background:var(--accent)}
-.toggle::after{content:"";position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:#fff;transition:left .2s}
+.toggle::after{content:"";position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:#fff;transition:left .3s cubic-bezier(.22,1.5,.36,1)}
 .toggle.on::after{left:20px}
+.toggle:active::after{width:21px}   /* 按下时 knob 微拉伸，松手弹回 —— 拟物手感 */
 .swatch-row{display:flex;gap:10px;margin:6px 0 12px;flex-wrap:wrap}
 .swatch{width:30px;height:30px;border-radius:50%;cursor:pointer;border:2px solid transparent;transition:transform .15s}
 .swatch:hover{transform:scale(1.12)}
@@ -943,6 +944,10 @@ button{position:relative;overflow:hidden}
 .ctx-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px 14px}
 .ctx-grid .cg-k{font-size:11px;color:var(--text-faint)}
 .ctx-grid .cg-v{font-size:13px;color:var(--text-primary);font-weight:600;margin-top:1px}
+.input-toolbar button.web-on{color:var(--accent);background:var(--accent-soft)}
+.input-toolbar button.web-busy{color:var(--accent);animation:webPulse 1.1s ease-in-out infinite}
+@keyframes webPulse{0%,100%{opacity:.45}50%{opacity:1}}
+.input-toolbar button.web-off{opacity:.45}
 .input-toolbar .agent-perm{margin:0}
 .input-toolbar .agent-perm-btn{padding:5px 9px;font-size:12px;border-radius:7px}
 .team-card{cursor:pointer}
@@ -1418,7 +1423,7 @@ body[data-anim="off"] .hbar u{transition:none}
 .ck-ag .n{color:#9aa1ad;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ck-ag .s{color:#4e545e;font-size:8.5px;letter-spacing:.1em;flex-shrink:0}
 .ck-ag.on .s{color:#ff5c8a}
-.ck-hint{padding:2px 12px 7px;font-size:9px;color:#33373e;letter-spacing:.05em;flex-shrink:0}
+.ck-hint{padding:2px 12px 7px;font-size:10.5px;color:#3d414a;letter-spacing:.05em;flex-shrink:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lock-gate{position:fixed;inset:0;z-index:10002;display:none;align-items:center;justify-content:center;
   background:radial-gradient(820px 500px at 50% 0%,#111117,#050507 74%)}
 .lock-gate.show{display:flex;animation:faceFade .2s ease}
@@ -1834,87 +1839,6 @@ body.scrolled .top-bar{box-shadow:0 6px 20px rgba(0,0,0,.22)}
 </div>
 <iframe id="haloLayer" class="halo-layer" src="" frameborder="0" scrolling="no" allow="autoplay" title="haloflux"></iframe>
 <!-- 登录门：没有有效登录态时盖住整个界面 -->
-<div class="auth-gate hide" id="authGate">
-  <div class="auth-card">
-    <img class="auth-logo" src="/logo?v=4" alt="">
-    <div class="auth-brand">ZENITH-X</div>
-    <div class="auth-tag">天顶 · 本地智能工作台</div>
-    <div class="auth-form">
-      <label class="auth-label" for="authUser">用户名</label>
-      <input class="auth-input" id="authUser" type="text" autocomplete="username" placeholder="输入用户名" maxlength="24" spellcheck="false">
-      <label class="auth-label" for="authPass">密码</label>
-      <input class="auth-input" id="authPass" type="password" autocomplete="current-password" placeholder="至少 6 位" maxlength="64">
-      <div id="authPass2Wrap" style="display:none">
-        <label class="auth-label" for="authPass2">确认密码</label>
-        <input class="auth-input" id="authPass2" type="password" autocomplete="new-password" placeholder="再输入一次" maxlength="64">
-      </div>
-      <div class="auth-row">
-        <label class="auth-check"><input type="checkbox" id="authRemember" checked><span>记住我（30 天）</span></label>
-        <span class="auth-err" id="authErr"></span>
-      </div>
-      <button class="auth-btn" id="authSubmit" onclick="authGo()">登录</button>
-      <div class="auth-or"><span>或</span></div>
-      <button class="auth-face" onclick="faceOpen('login')">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="10.5" r="2.6"/><path d="M8.2 17c.7-2 2-3 3.8-3s3.1 1 3.8 3"/></svg>
-        人脸登录
-      </button>
-      <div class="auth-switch" id="authSwitch"></div>
-    </div>
-    <div class="auth-foot">数据只保存在本机 · 不联网、不上传</div>
-  </div>
-</div>
-<div class="toast-wrap" id="toastWrap"></div>
-<!-- 人脸采集：登录与录入共用 -->
-<!-- 图案锁：宿舍场景用，画对图案才继续 -->
-<div class="lock-gate" id="lockGate">
-  <div class="lock-card">
-    <img class="lock-logo" src="/logo?v=4" alt="">
-    <div class="lock-title" id="lockTitle">图案解锁</div>
-    <div class="lock-sub" id="lockSub">画一下你的图案</div>
-    <svg class="lock-grid" id="lockGrid" viewBox="0 0 300 300"></svg>
-    <div class="lock-actions">
-      <button class="mini-btn" id="lockCancel" onclick="lockCancel()" style="display:none">取消</button>
-      <a class="lock-forgot" href="javascript:;" onclick="lockForgot()">忘了图案？用账号密码重新登录</a>
-      <div class="lock-hint">这是本机的图案锁：启用后启动和「立即锁」都会挡一道。<br>想彻底去掉，登进去后到 设置 → 行为偏好 → 安全与账号 关掉或删除。</div>
-    </div>
-  </div>
-</div>
-<div class="face-modal" id="faceModal">
-  <div class="face-box">
-    <div class="face-head">
-      <div class="face-title" id="faceTitle">人脸登录</div>
-      <div class="face-sub" id="faceSub">正对镜头，别挡住脸</div>
-    </div>
-    <div class="face-stage">
-      <img id="facePreview" alt="">
-      <div class="face-mask"><div class="face-hole"></div></div>
-      <div class="face-scan" id="faceScan"></div>
-    </div>
-    <div class="face-tip" id="faceTip">准备中…</div>
-    <div class="face-actions">
-      <button class="mini-btn" onclick="faceClose()">取消</button>
-    </div>
-  </div>
-</div>
-<div class="ctx-menu" id="ctxMenu"></div>
-<div class="sel-float" id="selFloat"></div>
-<div class="drop-mask" id="dropMask"><div class="inner">松开以导入文件内容</div></div>
-
-<div class="modal" id="profileModal"><div class="modal-wrap"><div class="modal-content">
-<button class="modal-close" onclick="closeModal('profileModal')">✕</button>
-<h3>个人资料</h3>
-<div style="text-align:center;margin-bottom:16px">
-<img id="avatarPreview" class="avatar" style="width:76px;height:76px;border:2px solid var(--border-color);margin-bottom:10px" onerror="avatarFallback(this)">
-<br><label for="avatarUpload" style="display:inline-block;background:var(--accent);color:#dedbe1;padding:6px 16px;border-radius:12px;cursor:pointer;font-size:12px">上传头像</label>
-<input type="file" id="avatarUpload" accept="image/*" style="display:none" onchange="previewAvatar(event)">
-</div>
-<label>昵称</label>
-<input type="text" id="nameInput" placeholder="输入昵称" maxlength="24">
-<div class="modal-actions">
-<button class="cancel" onclick="closeModal('profileModal')">取消</button>
-<button class="save" onclick="saveProfile()">保存</button>
-</div>
-</div></div></div>
 
 <div class="modal" id="settingsModal"><div class="modal-wrap"><div class="modal-content wide">
 <button class="modal-close" onclick="closeModal('settingsModal')">✕</button>
@@ -1966,6 +1890,16 @@ body.scrolled .top-bar{box-shadow:0 6px 20px rgba(0,0,0,.22)}
 <input type="text" id="setWorkspace" placeholder="C:\qwen\workspace" style="width:100%;padding:7px 9px;border-radius:7px;border:1px solid var(--border-color);background:var(--glass);color:var(--text-primary);font-family:var(--mono-font);font-size:12px">
 <div class="switch-row"><div><div class="lbl">屏幕读取与操作</div><div class="sub">开启后模型可以查看屏幕内容、截图，并能移动鼠标、点击、输入文字。开启不等于放任：每一次点击和输入都会先弹窗让你确认，且「仅可查看」权限下依然不能动。建议只在需要自动化操作界面时打开</div></div><div class="toggle" id="setScreenMode" onclick="this.classList.toggle('on')"></div></div>
 <div class="switch-row"><div><div class="lbl">图片与视频（识别/生成）</div><div class="sub">开启后模型可以自己调用本机四项能力：看懂图片、生成图片、看懂视频、生成视频。识别类只读本地文件；生成类会占用算力并写出文件，每次都会先弹窗确认。生图依赖 Stable Diffusion/Forge，生视频依赖 ComfyUI，识图识视频依赖视觉模型——服务没起时它会告诉你而不是硬等</div></div><div class="toggle" id="setMediaMode" onclick="this.classList.toggle('on')"></div></div>
+<div class="switch-row"><div><div class="lbl">联网搜索</div><div class="sub">开启后她能自己上网查资料（web_search 搜索、fetch_url 读网页正文），不必再靠训练数据硬答。只读外网、不碰本机文件，所以「仅可查看」权限下也能用，也不需要单独打开智能体模式。<br><span style="color:var(--acc)">会消耗一点流量：一次搜索通常一两百 KB，同一句话 10 分钟内走缓存不重复请求。只访问公网，本机和内网地址会被拒绝</span></div></div><div class="toggle" id="setWebMode" onclick="this.classList.toggle('on')"></div></div>
+<label>联网代理（可选，填了才能用 Google / DuckDuckGo / 维基百科）</label>
+<input type="text" id="setWebProxy" placeholder="http://127.0.0.1:7890" style="width:100%;padding:7px 9px;border-radius:7px;border:1px solid var(--border-color);background:var(--glass);color:var(--text-primary);font-family:var(--mono-font);font-size:12px">
+<div class="sub" style="font-size:11px;opacity:.6;margin:4px 0 8px">只支持 HTTP 代理（Clash / v2rayN 的「HTTP 端口」通常是 7890 / 10809）。留空则直连：中文互联网与全球技术学术源可用，Google 系全部不可达。</div>
+<label>搜索范围</label>
+<select id="setWebRegion" style="width:100%">
+<option value="auto">自动：中文问题走国内，英文问题走全球</option>
+<option value="cn">只用国内引擎（最快最稳）</option>
+<option value="global">优先全球（技术/学术类最有效）</option>
+</select>
 <div class="switch-row"><div><div class="lbl">XML 工具协议（兼容去审查模型）</div><div class="sub">不依赖模型服务端的 function calling，改用 &lt;tools&gt;/&lt;tool_call&gt; 文本协议把工具清单写进系统提示词，再从回复里用正则提取调用请求。Dolphin / Hermes / 各类 Uncensored 微调模型的原生工具调用被消融破坏时，必须开这个。原版 Qwen 支持原生工具调用时可以关掉。<br><span style="color:var(--acc)">检测到 Harmony 协议模型（gpt-oss 系列）时会自动忽略本开关、强制走原生工具调用 —— 这类模型拿到文本协议会「只思考不出正文」</span></div></div><div class="toggle" id="setHermesMode" onclick="this.classList.toggle('on')"></div></div>
 <div class="switch-row"><div><div class="lbl">强制中文（含思考）</div><div class="sub">系统提示词管不住思考语言；开启后用中文开头引导，确保思考和回答都是中文</div></div><div class="toggle" id="setForceChinese" onclick="this.classList.toggle('on')"></div></div>
 <div class="switch-row"><div><div class="lbl">模型长思考（Thinking）</div><div class="sub">开启后回答前会先写一大段思考，速度变慢且容易“思考到一半停住”，建议关闭</div></div><div class="toggle" id="setThinking" onclick="this.classList.toggle('on')"></div></div>
@@ -2056,11 +1990,6 @@ body.scrolled .top-bar{box-shadow:0 6px 20px rgba(0,0,0,.22)}
 <div class="switch-row"><div><div class="lbl">草稿自动保存</div><div class="sub">每个会话独立保存未发送的输入</div></div><div class="toggle on" id="setDraft" onclick="this.classList.toggle('on')"></div></div>
 <div class="switch-row"><div><div class="lbl">朗读语速</div><div class="sub">TTS 播报速度</div></div><div style="display:flex;align-items:center;gap:8px"><input type="range" id="setTtsRate" min="0.5" max="2" step="0.1" style="width:110px;accent-color:var(--accent)" oninput="document.getElementById('ttsVal').textContent=this.value+'x'"><span class="val" id="ttsVal">1x</span></div></div>
 <div class="set-section" id="sec-security">安全与账号</div>
-<div class="set-section">账号 · 本机信任</div>
-<div class="switch-row"><div><div class="lbl">本机免登录</div><div class="sub" id="trustState">读取中…</div></div><div class="toggle" id="setTrust" onclick="trustToggle(!this.classList.contains('on'))"></div></div>
-<div class="switch-row"><div><div class="lbl">人脸登录</div><div class="sub" id="faceState">读取中…</div></div><button class="mini-btn" id="faceEnrollBtn" onclick="faceOpen('enroll')">录入人脸</button></div>
-<div class="switch-row"><div><div class="lbl">删除人脸数据</div><div class="sub">只清掉本机保存的特征向量，密码登录不受影响</div></div><button class="mini-btn" onclick="faceRemove()">删除</button></div>
-<div class="set-section">模型与显存</div>
 <label>额外模型目录 <span style="color:var(--text-faint)">一行一个；LM Studio / Ollama 的默认模型目录已自动纳入扫描</span></label>
 <textarea id="setModelDirs" class="wf-editor" style="height:62px;font-size:11.5px" placeholder="D:\models&#10;E:\llm"></textarea>
 <div class="switch-row"><div><div class="lbl">空闲自动释放</div><div class="sub">连着这么久没人用就把模型从显存里卸掉；下次发消息会自动重新加载，不用手动点</div></div><select id="setIdleUnload" class="mini-select" onchange="saveIdleUnload(this.value)"><option value="0">永不</option><option value="5">5 分钟</option><option value="10">10 分钟</option><option value="30">30 分钟</option><option value="60">1 小时</option></select></div>
@@ -2659,7 +2588,7 @@ Token 为估算值（约 1.6 字 / token），只用来判断量级。</div>
 </div>
 <div class="hc-list" id="hcList"></div>
 <div class="modal-actions">
-  <button class="cancel" onclick="hcScan(true)">重新扫描</button>
+  <button class="cancel" onclick="hcScan(true)" title="重新扫描模型目录，更新可用模型列表">重新扫描</button>
   <button class="save" onclick="closeModal('healthModal')">完成</button>
 </div>
 </div></div></div>
@@ -5636,9 +5565,9 @@ textarea.tpe-input{min-height:88px;resize:vertical;line-height:1.6}
 <h3>知识库管理</h3>
 <div class="kb-sub">本地 BM25 索引 · 上传文本后，提问时自动检索最相关片段注入系统提示（不联网、不占显存）</div>
 <div class="kb-toolbar">
-<button class="save" onclick="document.getElementById('kbFileInput').click()">＋ 上传文本文件</button>
+<button class="save" onclick="document.getElementById('kbFileInput').click()" title="上传 .txt/.md 等文本文件进知识库（自动建索引）">＋ 上传文本文件</button>
 <input type="file" id="kbFileInput" accept=".txt,.md,.json,.csv,.log,.py,.js,.html,.css,.xml,.srt" style="display:none" onchange="kbFileChosen(this)">
-<button class="cancel" onclick="renderKbDocs()">↻ 刷新</button>
+<button class="cancel" onclick="renderKbDocs()" title="刷新知识库文档列表">↻ 刷新</button>
 <span class="kb-stats" id="kbStats"></span>
 </div>
 <div class="kb-list" id="kbDocList"></div>
@@ -5771,6 +5700,7 @@ textarea.tpe-input{min-height:88px;resize:vertical;line-height:1.6}
 <span class="tb-div"></span>
 <button id="modeDrawBtn" onclick="setMode('draw')" title="画图模式：发送即文生图；附带图片时为图生图/编辑"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg></button>
 <button id="modeVideoBtn" onclick="setMode('video')" title="视频模式：发送即文生视频；附带图片时为图生视频"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg></button>
+<button id="webModeBtn" onclick="toggleWebMode()" title="联网搜索：点击开关（Ctrl+Shift+W）"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><line x1="3" y1="12" x2="21" y2="12"/></svg></button>
 <button onclick="continueGeneration()" title="让 AI 继续上次输出" id="continueBtn" style="display:none"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg></button>
 </div>
 <div class="toolbar-right">
@@ -5824,29 +5754,35 @@ const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 /* 多用户隔离：登录后所有本地数据都加 <uid> 前缀，
    同一个浏览器里换账号 = 换一整套会话、设置、记忆、工具统计。
    未登录（CURRENT_UID 为空）时用裸键，兼容旧数据。 */
-let AUTH_TOKEN=localStorage.getItem('zx_auth_token')||'';
-let CURRENT_UID=localStorage.getItem('zx_auth_uid')||'';
-/* 所有同源 /api 请求统一带登录 token：后端对破坏性端点做逐请求校验。
-   只靠 Origin 挡得住跨站网页，挡不住本机其它程序，也挡不住 DNS 重绑定；
-   token 在 header 里，重绑定的页面既不知道值、也带不上自定义头（会触发预检）。 */
-(function authHeaderFetch(){
-  const raw=window.fetch;
-  if(!raw)return;
-  window.fetch=function(input,init){
-    try{
-      const url=(typeof input==='string')?input:String((input&&input.url)||'');
-      if(url.startsWith('/api/')||url.startsWith(location.origin+'/api/')){
-        init=init||{};
-        const h=new Headers(init.headers||(input&&input.headers)||{});
-        let tok='';
-        try{tok=localStorage.getItem('zx_auth_token')||AUTH_TOKEN||''}catch(e2){tok=AUTH_TOKEN||''}
-        if(!h.has('X-ZX-Token')&&tok)h.set('X-ZX-Token',tok);
-        init.headers=h;
+/* ===== 本地存储键（单机单用户版） =====
+   多账号体系（登录 / 人脸 / 图案锁）已整体移除：键一律用裸键。
+   首次启动把旧的 "zx_<uid>_<名>" 带账号前缀的键一次性迁回裸键，
+   用户的会话历史 / 设置 / 记忆不会因为去掉登录而消失。 */
+(function(){
+  try{
+    if(localStorage.getItem('zx_uid_keys_merged'))return;
+    const uids=new Set();
+    for(let i=0;i<localStorage.length;i++){
+      const k=localStorage.key(i)||'';
+      const m=k.match(/^zx_(u_[0-9a-zA-Z]{4,40})_(.+)$/);
+      if(m&&k.indexOf('zx_auth_')!==0&&k.indexOf('zx_legacy_owner')!==0)uids.add(m[1]);
+    }
+    let n=0;
+    uids.forEach(function(u){
+      const pre='zx_'+u+'_';
+      for(let i=localStorage.length-1;i>=0;i--){
+        const k=localStorage.key(i)||'';
+        if(k.indexOf(pre)!==0)continue;
+        const nk='zx_'+k.slice(pre.length);
+        if(localStorage.getItem(nk)==null){try{localStorage.setItem(nk,localStorage.getItem(k));n++}catch(e){}}
+        localStorage.removeItem(k);
       }
-    }catch(e){}
-    return raw.call(this,input,init);
-  };
+    });
+    if(n)console.info('[ZX] 已把 '+n+' 项带账号前缀的数据迁回单用户键');
+    localStorage.setItem('zx_uid_keys_merged','1');
+  }catch(e){}
 })();
+let CURRENT_UID='';
 const LS={
   key_of(k){k=String(k);return CURRENT_UID?('zx_'+CURRENT_UID+'_'+k.replace(/^zx_/,'')):k},
   get(k,d){try{const v=localStorage.getItem(this.key_of(k));return v?JSON.parse(v):d}catch(e){return d}},
@@ -5874,432 +5810,6 @@ const LS={
     if(moves.length)console.info('[ZX] 已迁移 '+moves.length+' 项本地数据到新键名');
   }catch(e){}
 })();
-/* 老数据归第一个登录的账号：只认一次，后面的新账号从空白开始。
-   否则每个人登录都能看到同一批会话，隔离就白做了。 */
-function adoptLegacyData(uid){
-  try{
-    if(!uid||localStorage.getItem('zx_legacy_owner'))return;
-    let n=0;
-    for(let i=0;i<localStorage.length;i++){
-      const k=localStorage.key(i);
-      if(!k||k.indexOf('zx_')!==0)continue;
-      if(k.indexOf('zx_'+uid+'_')===0)continue;
-      if(k.indexOf('zx_auth_')===0||k.indexOf('zx_legacy_owner')===0)continue;
-      if(k.indexOf('zx_brand_migrated')===0)continue;
-      const nk='zx_'+uid+'_'+k.slice(3);
-      if(localStorage.getItem(nk)==null){
-        try{localStorage.setItem(nk,localStorage.getItem(k));n++}catch(e){}
-      }
-    }
-    localStorage.setItem('zx_legacy_owner',uid);
-    if(n)console.info('[ZX] 已把 '+n+' 项旧数据归到当前账号');
-  }catch(e){}
-}
-/* ---- 登录门逻辑 ---- */
-let AUTH_MODE='login';
-function authErr(msg){const e=document.getElementById('authErr');if(e)e.textContent=msg||''}
-function authMode(m){
-  AUTH_MODE=m;
-  const wrap=document.getElementById('authPass2Wrap');
-  const btn=document.getElementById('authSubmit');
-  const sw=document.getElementById('authSwitch');
-  if(wrap)wrap.style.display=(m==='register')?'':'none';
-  if(btn)btn.textContent=(m==='register')?'创建并登录':'登录';
-  if(sw)sw.innerHTML=(m==='register')
-    ? '已经有账号了？<a href="javascript:;" onclick="authMode(\'login\')">去登录</a>'
-    : '还没有账号？<a href="javascript:;" onclick="authMode(\'register\')">创建一个</a>';
-  authErr('');
-}
-async function authGo(){
-  const btn=document.getElementById('authSubmit');
-  const name=(document.getElementById('authUser').value||'').trim();
-  const pwd=document.getElementById('authPass').value||'';
-  const pwd2=(document.getElementById('authPass2')||{}).value||'';
-  const remember=!!(document.getElementById('authRemember')||{}).checked;
-  authErr('');
-  if(!name)return authErr('请输入用户名');
-  if(pwd.length<6)return authErr('密码至少 6 位');
-  if(AUTH_MODE==='register'&&pwd!==pwd2)return authErr('两次输入的密码不一致');
-  if(btn){btn.disabled=true;btn.textContent='请稍候…'}
-  try{
-    const url=AUTH_MODE==='register'?'/api/auth/register':'/api/auth/login';
-    const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({username:name,password:pwd,remember:remember})}).then(x=>x.json());
-    if(!r||!r.ok){authErr((r&&r.error)||'登录失败');return}
-    localStorage.setItem('zx_auth_token',r.token);
-    localStorage.setItem('zx_auth_uid',r.user.uid);
-    adoptLegacyData(r.user.uid);
-    if(remember)localStorage.setItem('zx_auth_remember','1');else localStorage.removeItem('zx_auth_remember');
-    location.reload();
-  }catch(e){ authErr('连不上后端，请确认服务已启动'); }
-  finally{ if(btn){btn.disabled=false;btn.textContent=(AUTH_MODE==='register')?'创建并登录':'登录'} }
-}
-async function authBoot(){
-  const gate=document.getElementById('authGate');
-  if(!gate)return;
-  if(AUTH_TOKEN){
-    try{
-      const r=await fetch('/api/auth/session?token='+encodeURIComponent(AUTH_TOKEN),{cache:'no-store'}).then(x=>x.json());
-      if(r&&r.ok){
-        gate.classList.add('hide');
-        applyAuthUser(r.user);
-        /* 图案锁已移除（用户反馈没用）：登录成功后不再拦一道图案 */
-        fetch('/api/face/status',{cache:'no-store'}).then(function(x){return x.json()}).then(function(f){
-          if(!f||!f.ok||!f.available){
-            const b=document.querySelector('.auth-face'); if(b)b.style.display='none';
-            const o=document.querySelector('.auth-or'); if(o)o.style.display='none';
-          }
-        }).catch(function(){});
-        return;
-      }
-    }catch(e){}
-    localStorage.removeItem('zx_auth_token');
-    localStorage.removeItem('zx_auth_uid');
-    AUTH_TOKEN='';
-  }
-  // 本机免登录：机器指纹 + 系统账号都认得出是主人，就直接进，不弹登录框
-  try{
-    const a=await fetch('/api/auth/auto',{cache:'no-store'}).then(function(x){return x.json()});
-    if(a&&a.ok&&a.user){
-      localStorage.setItem('zx_auth_token',a.token);
-      localStorage.setItem('zx_auth_uid',a.user.uid);
-      AUTH_TOKEN=a.token;
-      gate.classList.add('hide');
-      applyAuthUser(a.user);
-      adoptLegacyData(a.user.uid);
-      return;
-    }
-  }catch(e){}
-  let needs=false;
-  try{const st=await fetch('/api/auth/state',{cache:'no-store'}).then(x=>x.json());needs=!!(st&&st.needs_setup)}catch(e){}
-  authMode(needs?'register':'login');
-  gate.classList.remove('hide');
-  setTimeout(function(){const u=document.getElementById('authUser');if(u)u.focus()},120);
-}
-function applyAuthUser(u){
-  if(!u)return;
-  try{
-    if(typeof profile==='object'&&profile){
-      // 只在新用户/还是占位名时才用登录名，别覆盖用户自己改过的昵称。
-      var nm=String(u.name||'').trim();
-      if(!profile.name||profile.name==='蓝色大肥鱼'||profile.name==='未命名用户'){
-        if(nm)profile.name=nm;
-      }
-      // 注意：这里**不能**调 saveProfile() —— 它读的是「编辑资料」弹窗的 DOM，
-      // 弹窗没打开过时 #nameInput 为空、#avatarPreview 没有 src，
-      // 会把昵称冲成「未命名用户」、头像冲成空串并写进 localStorage（头像加载失败的真凶）。
-      try{LS.set('zx_profile',profile)}catch(e){}
-      if(typeof renderProfile==='function'){try{renderProfile()}catch(e){}}
-    }
-  }catch(e){}
-}
-async function authLogout(){
-  if(!confirm('退出登录？本机免登录会一起撤销，下次要用密码（或人脸）登录一次，才会重新记住是你。'))return;
-  const t=localStorage.getItem('zx_auth_token')||'';
-  try{await fetch('/api/auth/logout',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:t})})}catch(e){}
-  localStorage.removeItem('zx_auth_token');
-  localStorage.removeItem('zx_auth_uid');
-  location.reload();
-}
-/* ---- 人脸登录 / 录入：摄像头由后端开，前端只轮询预览与结果 ---- */
-let FACE_MODE='login', FACE_TIMER=null, FACE_OPEN=false, FACE_BUSY=false;
-function faceSetTip(msg,cls){
-  const t=$('#faceTip'); if(!t)return;
-  t.textContent=msg||''; t.className='face-tip'+(cls?(' '+cls):'');
-}
-async function faceOpen(mode){
-  FACE_MODE=mode||'login'; FACE_OPEN=false; FACE_BUSY=false;
-  const m=$('#faceModal');
-  const title=$('#faceTitle');
-  const sub=$('#faceSub');
-  if(m)m.classList.add('show');
-  if(title)title.textContent=(FACE_MODE==='enroll'?'录入人脸':'人脸登录');
-  if(sub)sub.textContent=(FACE_MODE==='enroll'?'采集 5 帧，正对镜头别晃':'正对镜头，别挡住脸');
-  faceSetTip('正在打开摄像头…');
-  try{
-    const r=await fetch('/api/face/cam/start',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({mode:FACE_MODE,token:(localStorage.getItem('zx_auth_token')||'')})})
-      .then(function(x){return x.json()});
-    if(!r||!r.ok){faceSetTip((r&&r.error)||'打不开摄像头','err');return}
-    FACE_OPEN=true;
-    if(m)m.classList.add('scanning');
-    faceSetTip(FACE_MODE==='enroll'?'保持不动，正在采集…':'看着镜头，正在识别…');
-    facePoll();
-  }catch(e){faceSetTip('连不上后端','err')}
-}
-function faceStop(){
-  FACE_OPEN=false;
-  if(FACE_TIMER){clearTimeout(FACE_TIMER);FACE_TIMER=null}
-  try{fetch('/api/face/cam/stop',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})}catch(e){}
-  const m=$('#faceModal'); if(m)m.classList.remove('scanning');
-  const img=$('#facePreview'); if(img)img.removeAttribute('src');
-}
-function faceClose(){ faceStop(); const m=$('#faceModal'); if(m)m.classList.remove('show'); }
-async function facePoll(){
-  if(!FACE_OPEN)return;
-  if(FACE_BUSY){FACE_TIMER=setTimeout(facePoll,300);return}
-  FACE_BUSY=true;
-  try{
-    const d=await fetch('/api/face/cam/poll',{cache:'no-store'}).then(function(x){return x.json()});
-    if(!d||!d.ok){faceSetTip((d&&d.error)||'采集失败','err');faceStop();return}
-    if(d.preview){
-      const img=$('#facePreview');
-      if(img&&img.getAttribute('src')!==d.preview)img.src=d.preview;
-    }
-    if(d.state==='done'){
-      FACE_OPEN=false;
-      if(FACE_MODE==='enroll'){
-        faceSetTip('录入成功，之后可以刷脸登录','ok');
-        setTimeout(function(){faceStop();faceClose();faceRefreshStatus()},850);
-      }else{
-        const res=d.result||{};
-        if(res.token){
-          localStorage.setItem('zx_auth_token',res.token);
-          localStorage.setItem('zx_auth_uid',res.user.uid);
-          faceSetTip('识别成功，正在进入…','ok');
-          setTimeout(function(){faceStop();location.reload()},450);
-          return;
-        }
-        faceSetTip('识别成功','ok');
-      }
-      return;
-    }
-    if(d.state==='error'){faceSetTip(d.msg||'识别失败','err');faceStop();return}
-    if(d.msg)faceSetTip(d.msg);
-  }catch(e){}
-  finally{ FACE_BUSY=false }
-  if(FACE_OPEN)FACE_TIMER=setTimeout(facePoll,320);
-}
-async function faceRefreshStatus(){
-  const el=$('#faceState'); if(!el)return;
-  try{
-    const tok=localStorage.getItem('zx_auth_token')||'';
-    const d=await fetch('/api/face/status?token='+encodeURIComponent(tok),{cache:'no-store'})
-      .then(function(r){return r.json()});
-    if(!d||!d.ok){el.textContent='读取失败';return}
-    if(!d.ready){el.textContent=(d.error||'人脸模型不可用')+' · 仍可用密码登录';return}
-    el.textContent=d.enrolled?'已录入，可直接刷脸登录':'未录入，录入后可在登录页刷脸';
-    const b=$('#faceEnrollBtn');
-    if(b)b.textContent=d.enrolled?'重新录入':'录入人脸';
-  }catch(e){el.textContent='读取失败'}
-}
-async function faceRemove(){
-  const tok=localStorage.getItem('zx_auth_token')||'';
-  try{
-    const r=await fetch('/api/face/remove',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({token:tok})}).then(function(x){return x.json()});
-    if(r&&r.ok){toast('已删除人脸数据','success',2500);faceRefreshStatus()}
-    else toast('删除失败','error',2500);
-  }catch(e){toast('删除失败','error',2500)}
-}
-/* ---- 图案锁：3x3 连点 ---- */
-const LOCK_PTS=[];
-(function(){const c=[60,150,240];for(let y=0;y<3;y++)for(let x=0;x<3;x++)LOCK_PTS.push({x:c[x],y:c[y],i:y*3+x});})();
-let LOCK_MODE='unlock', LOCK_SEQ=[], LOCK_FIRST=null, LOCK_DRAG=false, LOCK_BUSY=false, LOCK_CURSOR=null;
-function lockSub(msg,cls){
-  const el=$('#lockSub'); if(!el)return;
-  el.textContent=msg||''; el.className='lock-sub'+(cls?(' '+cls):'');
-}
-function lockRender(){
-  const svg=$('#lockGrid'); if(!svg)return;
-  const NS=svg.namespaceURI;
-  while(svg.firstChild)svg.removeChild(svg.firstChild);
-  if(LOCK_SEQ.length){
-    const pts=LOCK_SEQ.map(function(i){return LOCK_PTS[i].x+','+LOCK_PTS[i].y});
-    if(LOCK_CURSOR)pts.push(LOCK_CURSOR.x+','+LOCK_CURSOR.y);
-    const pl=document.createElementNS(NS,'polyline');
-    pl.setAttribute('points',pts.join(' '));
-    pl.setAttribute('fill','none');
-    pl.setAttribute('stroke','rgba(143,58,77,.72)');
-    pl.setAttribute('stroke-width','4');
-    pl.setAttribute('stroke-linecap','round');
-    pl.setAttribute('stroke-linejoin','round');
-    svg.appendChild(pl);
-  }
-  LOCK_PTS.forEach(function(p){
-    const on=LOCK_SEQ.indexOf(p.i)>=0;
-    const c=document.createElementNS(NS,'circle');
-    c.setAttribute('cx',p.x);c.setAttribute('cy',p.y);c.setAttribute('r',on?15:12);
-    c.setAttribute('fill',on?'rgba(143,58,77,.42)':'#0f0f13');
-    c.setAttribute('stroke',on?'#b25a69':'#3a3a46');
-    c.setAttribute('stroke-width','2');
-    svg.appendChild(c);
-  });
-}
-function lockPos(e){
-  const svg=$('#lockGrid'); if(!svg)return{x:0,y:0};
-  const r=svg.getBoundingClientRect();
-  return {x:(e.clientX-r.left)/Math.max(1,r.width)*300,
-          y:(e.clientY-r.top)/Math.max(1,r.height)*300};
-}
-function lockHit(pt){
-  for(let i=0;i<LOCK_PTS.length;i++){
-    const p=LOCK_PTS[i];
-    if(LOCK_SEQ.indexOf(p.i)>=0)continue;
-    const dx=p.x-pt.x, dy=p.y-pt.y;
-    if(dx*dx+dy*dy < 900) return p.i;
-  }
-  return -1;
-}
-// 划得快时 pointermove 采样很稀，只判"落点"会把线扫过去的中间点漏掉，
-// 于是画出来的线和记录的序列不一致，解锁就一直报"图案不对"。
-// 这里按 a→b 这段轨迹扫一遍：还没点亮、又被线扫到的点，按先后顺序补上。
-function lockSegHits(a,b){
-  if(!a||!b)return [];
-  const vx=b.x-a.x, vy=b.y-a.y, len2=vx*vx+vy*vy, out=[];
-  for(let i=0;i<LOCK_PTS.length;i++){
-    const p=LOCK_PTS[i];
-    if(LOCK_SEQ.indexOf(p.i)>=0)continue;
-    let t=0;
-    if(len2>0.0001) t=Math.max(0,Math.min(1,((p.x-a.x)*vx+(p.y-a.y)*vy)/len2));
-    const dx=p.x-(a.x+vx*t), dy=p.y-(a.y+vy*t);
-    if(dx*dx+dy*dy < 900) out.push({i:p.i,t:t});
-  }
-  out.sort(function(m,n){return m.t-n.t});
-  return out.map(function(o){return o.i});
-}
-function lockBind(){
-  const svg=$('#lockGrid'); if(!svg||svg.dataset.bound)return;
-  svg.dataset.bound='1';
-  svg.addEventListener('pointerdown',function(e){
-    if(LOCK_BUSY)return;
-    LOCK_DRAG=true; LOCK_SEQ=[]; LOCK_CURSOR=lockPos(e);
-    const hit=lockHit(LOCK_CURSOR); if(hit>=0)LOCK_SEQ.push(hit);
-    lockRender(); if(svg.setPointerCapture)try{svg.setPointerCapture(e.pointerId)}catch(x){}
-  });
-  svg.addEventListener('pointermove',function(e){
-    if(!LOCK_DRAG)return;
-    const prev=LOCK_CURSOR, cur=lockPos(e);
-    const hits=lockSegHits(prev||cur,cur);
-    for(let k=0;k<hits.length;k++){
-      LOCK_SEQ.push(hits[k]);
-      if(navigator.vibrate)try{navigator.vibrate(8)}catch(x){}
-    }
-    LOCK_CURSOR=cur;
-    lockRender();
-  });
-  const end=function(){
-    if(!LOCK_DRAG)return;
-    LOCK_DRAG=false; LOCK_CURSOR=null; lockRender();
-    if(LOCK_SEQ.length)lockSubmit(LOCK_SEQ.slice());
-    LOCK_SEQ=[]; setTimeout(lockRender,260);
-  };
-  svg.addEventListener('pointerup',end);
-  svg.addEventListener('pointercancel',end);
-  svg.addEventListener('pointerleave',function(){ if(LOCK_DRAG){LOCK_CURSOR=null;lockRender()} });
-}
-async function lockSubmit(seq){
-  if(LOCK_BUSY)return;
-  if(seq.length<4){lockSub('至少连 4 个点','err');return}
-  const tok=localStorage.getItem('zx_auth_token')||'';
-  if(LOCK_MODE==='setup'){
-    if(!LOCK_FIRST){
-      LOCK_FIRST=seq.slice();
-      lockSub('再画一次确认');
-      return;
-    }
-    if(LOCK_FIRST.join('-')!==seq.join('-')){
-      LOCK_FIRST=null;lockSub('两次不一样，重新画','err');return;
-    }
-    LOCK_BUSY=true;
-    try{
-      const r=await fetch('/api/lock/set',{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({token:tok,pattern:seq.join('-')})}).then(function(x){return x.json()});
-      if(r&&r.ok){
-        LOCK_FIRST=null;LOCK_BUSY=false;
-        lockSub('图案已设置','ok');
-        setTimeout(function(){lockHide();lockRefreshSetting()},600);
-      }else{LOCK_BUSY=false;LOCK_FIRST=null;lockSub((r&&r.error)||'保存失败','err')}
-    }catch(e){LOCK_BUSY=false;lockSub('保存失败','err')}
-    return;
-  }
-  LOCK_BUSY=true;
-  try{
-    const r=await fetch('/api/lock/verify',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({pattern:seq.join('-')})}).then(function(x){return x.json()});
-    if(r&&r.ok){lockSub('已解锁','ok');setTimeout(lockHide,260)}
-    else{lockSub((r&&r.error)||'图案不对','err')}
-  }catch(e){lockSub('连不上后端','err')}
-  finally{ LOCK_BUSY=false }
-}
-function lockShow(mode){
-  LOCK_MODE=mode||'unlock';
-  LOCK_SEQ=[];LOCK_FIRST=null;LOCK_BUSY=false;LOCK_CURSOR=null;
-  const g=$('#lockGate'); if(!g)return;
-  $('#lockTitle').textContent=(LOCK_MODE==='setup'?'设置解锁图案':'图案解锁');
-  $('#lockCancel').style.display=(LOCK_MODE==='setup'?'':'none');
-  lockSub(LOCK_MODE==='setup'?'至少连 4 个点，画两次确认':'画一下你的图案');
-  lockBind(); lockRender();
-  g.classList.add('show');
-}
-function lockHide(){ const g=$('#lockGate'); if(g)g.classList.remove('show'); }
-function lockCancel(){ lockHide(); }
-function lockForgot(){
-  if(!confirm('图案锁本身不会被删掉，只是退出当前登录重新验证一次。继续？'))return;
-  authLogout();
-}
-async function lockCheck(){
-  try{
-    const d=await fetch('/api/lock/state',{cache:'no-store'}).then(function(r){return r.json()});
-    if(d&&d.ok&&d.has_pattern&&d.locked){lockShow('unlock');return true}
-  }catch(e){}
-  return false;
-}
-async function lockNow(){
-  const tok=localStorage.getItem('zx_auth_token')||'';
-  try{
-    const r=await fetch('/api/lock/lock',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({token:tok})}).then(function(x){return x.json()});
-    if(r&&r.ok){lockShow('unlock')}
-    else toast((r&&r.error)||'先设置图案','error',2600);
-  }catch(e){toast('锁定失败','error',2600)}
-}
-async function lockRefreshSetting(){
-  const el=$('#lockState'); if(!el)return;
-  try{
-    const d=await fetch('/api/lock/state',{cache:'no-store'}).then(function(r){return r.json()});
-    if(!d||!d.ok){el.textContent='读取失败';return}
-    const t=$('#setLockEnabled'); if(t)t.classList.toggle('on',!!d.enabled);
-    if(!d.has_pattern){el.textContent='未设置图案';return}
-    el.textContent=d.enabled?('已启用 · 启动和锁定时需要画图案'):'已设置但未启用';
-  }catch(e){el.textContent='读取失败'}
-}
-async function lockToggle(on){
-  const tok=localStorage.getItem('zx_auth_token')||'';
-  try{
-    const r=await fetch('/api/lock/toggle',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({token:tok,enabled:!!on})}).then(function(x){return x.json()});
-    if(!r||!r.ok){toast((r&&r.error)||'开关失败','error',2600);lockRefreshSetting()}
-    else lockRefreshSetting();
-  }catch(e){toast('开关失败','error',2600)}
-}
-async function lockRemove(){
-  const tok=localStorage.getItem('zx_auth_token')||'';
-  try{
-    const r=await fetch('/api/lock/remove',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({token:tok})}).then(function(x){return x.json()});
-    if(r&&r.ok){toast('已删除图案锁','success',2400);lockRefreshSetting()}
-    else toast('删除失败','error',2400);
-  }catch(e){toast('删除失败','error',2400)}
-}
-async function trustRefreshSetting(){
-  const el=$('#trustState'); const tg=$('#setTrust');
-  try{
-    const d=await fetch('/api/auth/state',{cache:'no-store'}).then(function(r){return r.json()});
-    const t=(d&&d.trust)||{};
-    if(tg)tg.classList.toggle('on',!!(t.enabled&&t.valid));
-    if(!el)return;
-    if(!t.owner){el.textContent='还没记住 · 用密码或人脸登录一次就会自动记住';return}
-    if(!t.enabled){el.textContent='已关闭 · 每次启动都要输密码';return}
-    if(!t.valid){
-      el.textContent=(t.reason==='machine')?'换了电脑，已自动失效'
-        :(t.reason==='user')?('当前系统账号不是登记时的那个，已失效')
-        :'状态已失效，重新登录一次即可恢复';
-      return;
-    }
-    el.textContent='已记住是你在用（系统账号 '+(t.os_user||'?')+'），启动直接进入';
-  }catch(e){ if(el)el.textContent='读取失败' }
-}
 /* ---- 静态背景画面：HALOFLUX 真实渲染的 1920x1080 画面，压在界面最底下 ----
    不是动画，不跑 JS、不占显卡，纯粹一张图当壁纸用。 */
 function haloBgApply(){
@@ -7432,6 +6942,7 @@ function ckLoop(ts){
 }
 function ckPoll(){
   if(!CK.on)return;
+  if(document.hidden)return;   // 页面在后台时别再拉指标，回来一秒内就恢复
   fetch('/api/cockpit',{cache:'no-store'}).then(function(r){return r.json()}).then(function(s){
     CK.snap=s;
     var g=s.gpu||{};
@@ -7460,7 +6971,9 @@ function cockpitToggle(on){
   if(CK.on){
     ckEvent('sys','驾驶舱已接入 · 采样本机真实指标');
     ckPoll(); ckRenderTools(); ckRenderRoutes(); ckRenderAgents();
-    clearInterval(CK.pollT); CK.pollT=setInterval(ckPoll,1000);
+    // 后端采样本来就是 2 秒一轮，前端 1 秒轮询只是把同一份数据反复拉；
+    // 改成 2 秒对齐采样节拍，信息一点不少，请求量减半。
+    clearInterval(CK.pollT); CK.pollT=setInterval(ckPoll,2000);
     ckHudInit();
     if(!CK.raf)CK.raf=requestAnimationFrame(ckLoop);
     ckHaloInit();
@@ -7575,24 +7088,6 @@ function haloRefreshSetting(){
   const s=$('#haloState');
   if(s)s.textContent=settings.haloOn?'已开启 · 关掉后彻底停止渲染':'第三方效果，默认关闭；开着会和本地模型抢一点算力';
 }
-async function trustToggle(on){
-  const tok=localStorage.getItem('zx_auth_token')||'';
-  const tg=$('#setTrust'); if(tg)tg.classList.toggle('on',!!on);
-  try{
-    const r=await fetch('/api/auth/trust',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({token:tok,enabled:!!on})}).then(function(x){return x.json()});
-    if(!r||!r.ok){toast((r&&r.error)||'开关失败，请重新登录一次','error',2800)}
-    else toast(on?'已开启本机免登录，下次启动直接进':'已关闭，下次启动要输密码','success',2600);
-  }catch(e){toast('开关失败','error',2600)}
-  trustRefreshSetting();
-}
-document.addEventListener('DOMContentLoaded',function(){
-  authBoot();
-  const p=document.getElementById('authPass');
-  if(p)p.addEventListener('keydown',function(e){if(e.key==='Enter')authGo()});
-  const u=document.getElementById('authUser');
-  if(u)u.addEventListener('keydown',function(e){if(e.key==='Enter')document.getElementById('authPass').focus()});
-});
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 const fmtTime=t=>{const d=new Date(t);return d.getMonth()+1+'/'+d.getDate()+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
@@ -7755,6 +7250,11 @@ let settings=Object.assign({
   screenMode:false,
   // 图片/视频四项能力：默认关闭（生图生视频耗时耗算力，要用户显式打开）
   mediaMode:false,
+  // 联网搜索：默认开启。她要"能自己查资料"才算活着，藏在一个开关后面没意义；
+  // 流量敏感的用户可以关掉，关掉后工具直接不暴露给模型。
+  webMode:true,
+  // 代理与范围：留空 = 直连（全球通用搜索不可用，只能拿国内 + HN/arXiv）
+  webProxy:'', webRegion:'auto',
   // Hermes XML 工具协议：默认开启。
   // 去审查/二次微调过的模型（Dolphin、Hermes、各类 Uncensored 版）在消融时
   // 经常把原生 chat template 里的 tool 段打坏，服务端 body.tools 会被静默丢弃，
@@ -7894,6 +7394,9 @@ async function syncAgentFromServer(){
     // 屏幕开关以后端为准（同 agent_mode）：否则界面显示开着、实际没生效
     if(typeof c.screen_mode==='boolean')settings.screenMode=c.screen_mode;
     if(typeof c.media_mode==='boolean')settings.mediaMode=c.media_mode;
+    if(typeof c.web_mode==='boolean')settings.webMode=c.web_mode;
+    if(typeof c.web_proxy==='string')settings.webProxy=c.web_proxy;
+    if(typeof c.web_region==='string')settings.webRegion=c.web_region;
     agentRuntime.ready=true;
     agentRuntime.mode=settings.agentMode;
     agentRuntime.tier=curTier();
@@ -7902,6 +7405,34 @@ async function syncAgentFromServer(){
     updateAgentPermUI();
   }catch(e){/* 后端没起来时保持本地值 */ }
   return agentRuntime;
+}
+/* ===== 联网开关：工具条上的一键开关 =====
+   设置面板里那个是"配置"，工具条这个按钮是"此刻要不要她出门"。
+   两者共用 settings.webMode —— 改任一处都要把另一处、按钮状态、后端一起刷。 */
+function webModeOn(){ return settings.webMode!==false }
+function syncWebModeBtn(){
+  const b=el('webModeBtn'); if(!b)return;
+  const on=webModeOn();
+  b.classList.toggle('web-on',on);
+  b.classList.toggle('web-off',!on);
+  b.title=on?('联网搜索已开启 · 点击关闭（Ctrl+Shift+W）· 中文走国内引擎，英文走全球源')
+            :'联网搜索已关闭 · 点击开启（Ctrl+Shift+W）';
+  const sw=el('setWebMode'); if(sw)sw.classList.toggle('on',on);
+}
+function toggleWebMode(){
+  settings.webMode=!webModeOn();
+  persistSettings();
+  syncWebModeBtn();
+  try{ pushAgentConfig() }catch(e){}
+  toast(settings.webMode
+    ?'联网搜索已开启 · 需要最新信息时她会自己查'
+    :'联网搜索已关闭 · 她只会用已有知识回答，不会联网','success',2600);
+}
+/* 搜索进行中让按钮呼吸一下：用户能看出"她真的在外面跑"，
+   而不是盯着一个静止的界面猜卡没卡 */
+function webBusy(on){
+  const b=el('webModeBtn'); if(!b)return;
+  b.classList.toggle('web-busy',!!on);
 }
 function updateAgentPermUI(){
   const t=curTier();
@@ -7920,6 +7451,7 @@ function updateAgentPermUI(){
   $$('#agentPermMenu .apm-item').forEach(it=>{
     it.classList.toggle('active',parseInt(it.dataset.tier)===t);
   });
+  try{ syncWebModeBtn() }catch(e){}
 }
 function pushAgentConfig(){
   fetch('/api/config',{method:'POST',headers:{'Content-Type':'application/json'},
@@ -7928,7 +7460,10 @@ function pushAgentConfig(){
                          // 只存用户意图；是否真的生效由 agent_mode + 权限档决定
                          // （和 permission_tier 一样独立存，关一下智能体不该把屏幕授权抹掉）
                          screen_mode:(settings.screenMode===true),
-                         media_mode:(settings.mediaMode===true)})}).catch(()=>{});
+                         media_mode:(settings.mediaMode===true),
+                         web_mode:(settings.webMode!==false),
+                         web_proxy:(settings.webProxy||''),
+                         web_region:(settings.webRegion||'auto')})}).catch(()=>{});
 }
 // 插件面板用的两个窄接口：
 // 插件工具属于"能执行本机程序"的能力，必须跟着智能体模式和权限档位走。
@@ -8199,7 +7734,63 @@ function teamPromptBlock(){
    + '子智能体看不到我们的对话，所以 task 必须写全背景、输入数据、输出要求。'
    + '简单问答、需要历史上下文的追问，不要调用。';
 }
+// ===== 联网搜索 =====
+// 两个工具：搜（拿候选来源）+ 读（打开某个来源看正文）。
+// 描述写得比较"碎"，是因为模型最容易犯两种错：一是凭印象编细节不搜，
+// 二是搜到标题就当成读过全文。这里把边界写死，比事后纠正便宜。
+const WEB_SEARCH_DEF = {
+  "type": "function",
+  "function": {
+    "name": "web_search",
+    "description": "联网搜索实时信息。用于：新闻、天气、比分、价格、软件最新版本、你不确定或知识可能过期的事实、需要给出处的问题。返回每条结果的标题、网址和摘要。拿到结果后请自己读摘要并组织答案，引用时把网址给用户；不要假装看过没有返回的网页。如果只是要某个具体网页的正文，用 fetch_url。",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "query": {"type": "string", "description": "搜索词，像平时搜索那样写，越具体越好"},
+        "count": {"type": "integer", "description": "要几条结果，默认 6，最多 12"},
+        "region": {"type": "string", "enum": ["auto", "cn", "global"],
+                   "description": "搜索范围：auto=按语言自动（默认，中文走国内、英文走全球）；cn=只要中文互联网；global=优先全球（技术、学术类查询最有效）"}
+      },
+      "required": ["query"]
+    }
+  }
+};
+const FETCH_URL_DEF = {
+  "type": "function",
+  "function": {
+    "name": "fetch_url",
+    "description": "打开一个网页，把正文读成纯文本。用于：搜索结果摘要不够、用户直接给了链接、需要核对原文细节。只能访问公网 http/https，不能访问本机或内网地址。长页面会被截断，只返回前一部分。",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "url": {"type": "string", "description": "完整网址，例如 https://example.com/page"},
+        "max_chars": {"type": "integer", "description": "最多返回多少字符，默认 5000"}
+      },
+      "required": ["url"]
+    }
+  }
+};
 function toolDefs(){
+  // ask_user：向用户提问（带选项）。任何模式、任何权限档都给 —— 澄清不碰任何
+  // 本机资源，是"像人一样先问清楚再动手"的关键工具。用户的选择会作为工具结果
+  // 回灌给模型，模型接着干。开关 settings.askUserMode（默认开）。
+  const ASK_USER_DEF = {
+    "type": "function",
+    "function": {
+      "name": "ask_user",
+      "description": "当关键信息不明确、存在多种做法需要用户拍板时，向用户提一个带选项的问题。用户的选择（或补充说明）会作为结果返回。注意：常识能答的不要问，一次只问一个，选项 2-4 个、每个一句话。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "question": {"type": "string", "description": "问题本身，说清背景和要决定什么"},
+          "options": {"type": "array", "items": {"type": "string"}, "description": "2-4 个候选选项，每个一句话"},
+          "allow_free": {"type": "boolean", "description": "是否允许用户自由输入回答（默认允许）"}
+        },
+        "required": ["question", "options"]
+      }
+    }
+  };
+  const ASK_DEF = (settings.askUserMode!==false) ? [ASK_USER_DEF] : [];
   // 派发子智能体：不碰文件系统、不执行命令，任何权限档位都给。
   const TEAM_SPAWN = {
     "type": "function",
@@ -8216,13 +7807,18 @@ function toolDefs(){
       }
     }
   };
+  // 联网搜索是只读外网、不碰本机任何文件，所以它既不跟「智能体模式」绑，
+  // 也不受「仅可查看」限制。用户只是想让她查个资料的时候，没必要把
+  // 文件读写和命令执行的权限一起打开 —— 那是两件事。
+  const WEB_DEFS = settings.webMode ? [WEB_SEARCH_DEF, FETCH_URL_DEF] : [];
   // gpt-oss 这类模型"见工具就调"：非智能体模式下给 team_spawn，它会拿
   // 普通问题去调子智能体，导致正文为空。所以只在用户显式开启智能体模式时才暴露。
-  if(!settings.agentMode)return [];
-  if(curTier()===0)return [TEAM_SPAWN];   // 仅可查看：普通工具不给，但派子智能体不影响系统
+  if(!settings.agentMode)return WEB_DEFS.concat(ASK_DEF);
+  if(curTier()===0)return [TEAM_SPAWN].concat(WEB_DEFS,ASK_DEF);   // 仅可查看：普通工具不给，但派子智能体不影响系统
   // 工具定义与 C:\qwen\app\file_tools.py 里的 TOOLS 保持一致，改一处要两边同步。
   return [
   TEAM_SPAWN,
+  ].concat(ASK_DEF,[
   {
     "type": "function",
     "function": {
@@ -8445,7 +8041,8 @@ function toolDefs(){
   // 而且屏幕操作比读写文件更敏感，必须用户显式授权。
   ].concat((settings.screenMode&&curTier()>0)?SCREEN_DEFS:[])
    .concat((settings.mediaMode&&curTier()>0)?MEDIA_DEFS:[])
-   .concat(pluginToolDefs());
+   .concat(WEB_DEFS)
+   .concat(pluginToolDefs()));
 }
 // ===== 插件工具 =====
 // 插件清单（plugin.json）里的 tools 由后端 zx_plugins.py 解析、校验后，
@@ -8465,6 +8062,14 @@ function pluginToolMeta(name){
 function isPluginTool(name){return !!pluginToolMeta(name||'')}
 // 哪些工具会改动文件（需要额外提醒和确认）
 const WRITE_TOOLS={write_file:1,edit_file:1,make_dir:1};
+function askUserPromptBlock(){
+  // ask_user 的行为说明：非智能体模式下也有这份（纯澄清，不涉及权限）。
+  // 每轮固定开销，所以只有三句话。
+  if(settings.askUserMode===false)return '';
+  return '\n【向用户提问】当关键信息缺失、任务有歧义或方案需要用户拍板时，'
+    +'调用 ask_user 提一个带 2-4 个选项的问题（用户也能自由输入）；'
+    +'拿到回答后立即继续，不要重复提问，常识能判断的不要问。';
+}
 function agentPromptBlock(){
   if(!settings.agentMode)return '';
   const t=curTier();
@@ -8484,7 +8089,8 @@ function agentPromptBlock(){
     +'工具返回后依据真实结果回答，绝不编造执行结果。'
     +'\n【工具选择】读文件 read_file；列目录 list_dir；找文件 find_files；'
     +'新建/整体重写 write_file；只改一小段 edit_file（old_text 必须与原文逐字一致）；'
-    +'跑程序装依赖才用 run_command。改文件前先 read_file 看清原文。';
+    +'跑程序装依赖才用 run_command。改文件前先 read_file 看清原文。'
+    +'方案有分歧或缺关键信息时，用 ask_user 向用户提一个带 2-4 个选项的问题；常识能答的不要问。';
   if(t===0)return '\n【当前权限：仅可查看】你不能执行命令、也不能读写文件。'
     +'用户要求动手时，说明当前是「仅可查看」，让他在左下角切换到「工作区内修改」。不要假装已执行。';
   // 屏幕能力单独一段：坐标口径讲不清模型就会瞎点，所以只在开关打开时追加。
@@ -8701,7 +8307,7 @@ const JUST_TELL_RE=/不要动手|别动手|只(要|需)?(告诉我|说明|讲解
 const CLARIFY_RE=/请告诉我|告诉我(你|您)|我需要(更多|先了解)|需要你(提供|确认)|你是(想|要)|你希望|哪一个|哪种|可否|能否(提供|告诉)|方便(提供|告诉)|提供(一下|更多)/;
 // 判定"该动手却在用文字教"的通用条件
 const WANT_ACTION_RE=/帮我|给我|弄|做|写|改|修|建|删|运行|执行|放到|放进|部署|安装|编译|注入|生成/;
-const EXPLICIT_TOOL_RE=/\b(read_file|write_file|append_file|edit_file|list_dir|find_files|make_dir|run_command|click|type_text|press_keys|scroll|move_mouse|focus_window|read_screen_text|capture_screen|list_windows|screen_info|understand_image|generate_image|understand_video|generate_video|media_status)\b/;
+const EXPLICIT_TOOL_RE=/\b(read_file|write_file|append_file|edit_file|list_dir|find_files|make_dir|run_command|click|type_text|press_keys|scroll|move_mouse|focus_window|read_screen_text|capture_screen|list_windows|screen_info|understand_image|generate_image|understand_video|generate_video|media_status|web_search|fetch_url|ask_user)\b/;
 // 注意反斜杠数量：JS 里要匹配一个反斜杠得写 \\，写成 \\\\ 会变成"匹配两个反斜杠"，
 // 于是 C:\GAME\... 这种真实路径一条都匹配不上（这个 bug 踩过一次）。
 const FILEPATH_RE=/[A-Za-z]:\\[^\s"'<>|]+|\.(py|cpp|h|hpp|cs|js|ts|java|go|rs|bat|ps1|sh|json|txt|md|ini|cfg|toml|yaml|yml)\b/i;
@@ -8852,6 +8458,10 @@ async function executeToolCall(call){
     const needsArg={write_file:['path','content'],append_file:['path','content'],
       edit_file:['path','old_text','new_text'],make_dir:['path'],
       read_file:['path'],find_files:['pattern'],run_command:['command'],
+      // 联网工具：没搜索词/没网址就没什么可执行的
+      web_search:['query'],fetch_url:['url'],
+      // 提问工具：问题或选项缺失就没什么可问的
+      ask_user:['question','options'],
       // 屏幕工具：坐标/文字/按键缺了就没法执行，空参数调用直接拦下让它重试
       click:['x','y'],move_mouse:['x','y'],scroll:['x','y','amount'],
       type_text:['text'],press_keys:['keys'],focus_window:['title'],
@@ -8884,6 +8494,11 @@ async function executeToolCall(call){
     const r=await runSpawnedAgent(args);
     return {res:r,args:args,name:name};
   }
+  // ask_user：不经过后端 —— 纯前端弹卡片问用户，点选结果直接作为工具结果回灌
+  if(name==='ask_user'){
+    const r=await window.askUserModal(args);
+    return {res:r,args:args,name:name};
+  }
   // 插件工具：走 /api/plugins/run，由 Python 侧执行插件的子进程或 HTTP 接口。
   // 不经过 /api/agent/tool —— 那里的工具白名单是给内置文件/命令工具用的。
   if(isPluginTool(name)){
@@ -8899,11 +8514,33 @@ async function executeToolCall(call){
   }
   const allow=await confirmToolCall(name,args);
   if(!allow)return {res:{ok:false,denied:true,error:'用户拒绝了这次操作。'},args:args,name:name};
+  // 联网工具是她第一次真正"离开这张桌子"。所以除了发请求，还得让她有反应：
+  // 走之前歪头、马尾活起来、说一句"我去查一下"；回来再复位并报个数。
+  const isWeb=(name==='web_search'||name==='fetch_url');
+  if(isWeb){
+    try{ webBusy(true) }catch(e){}
+    try{ if(window.zxskelapi)zxskelapi.react('search') }catch(e){}
+    try{
+      if(window.zxpersonaapi)
+        zxpersonaapi.say(name==='web_search'?'我去查一下～':'我看看这一页…',2200);
+    }catch(e){}
+  }
   let res;
   try{
     res=await fetch('/api/agent/tool',{method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({name:name,arguments:args,approved:true})}).then(r=>r.json());
   }catch(e){res={ok:false,error:'执行请求失败: '+e}}
+  if(isWeb){
+    try{ webBusy(false) }catch(e){}
+    try{ if(window.zxskelapi)zxskelapi.react('searchEnd') }catch(e){}
+    try{
+      if(window.zxpersonaapi&&name==='web_search'){
+        const n=((res&&res.results)||[]).length;
+        zxpersonaapi.say(!res||!res.ok?('没查到…'+(res&&res.error?'（'+String(res.error).slice(0,28)+'）':''))
+                          :(n?('找到 '+n+' 条，你挑挑看～'):'这次什么都没搜到…'), 2800);
+      }
+    }catch(e){}
+  }
   return {res:res,args:args,name:name};
 }
 // 把工具结果压成给模型看的文本（限长，避免撑爆上下文）
@@ -8921,6 +8558,10 @@ function clipResult(s, hint){
 }
 function toolResultText(name, res){
   if(res.denied)return '已拒绝：'+(res.error||'');
+  if(name==='ask_user'){
+    if(!res.ok)return '用户没有回答这个问题（'+(res.error||'跳过')+'）。不要重复追问，用已有信息继续。';
+    return '用户的选择：'+String(res.choice||'（空）');
+  }
   // 插件工具：把 stdout 原样交给模型，失败时带上 error/stderr 便于它自我修正
   if(isPluginTool(name)){
     const head='插件「'+(res.pluginName||'插件')+'」· '+name
@@ -8944,6 +8585,27 @@ function toolResultText(name, res){
   if(name==='run_command'){
     const s=(res.stdout||'')+(res.stderr?('\n[stderr]\n'+res.stderr):'')+(res.error?('\n'+res.error):'');
     return clipResult(s||'(无输出)');
+  }
+  // ---------- 联网工具 ----------
+  // 给模型看的结果要"能直接引用"：编号、标题、域名、网址、摘要各占一行。
+  // 少了网址它就没法在回答里给出处；少了域名它判断不了来源可不可信。
+  if(name==='web_search'){
+    if(!res.ok)return '搜索失败：'+(res.error||'未知原因')+'。如实告诉用户没查到，不要编。';
+    const rows=(res.results||[]).map((r,i)=>{
+      return (i+1)+'. '+r.title+(r.site?('　['+r.site+']'):'')
+        +'\n   网址：'+r.url
+        +(r.hop?'（这是搜索引擎的跳转链接）':'')
+        +(r.snippet?('\n   摘要：'+r.snippet):'\n   摘要：（这条没有摘要，需要细节就 fetch_url 打开看）');
+    });
+    return clipResult('搜索「'+res.query+'」｜引擎 '+res.engine+'｜'+res.count+' 条｜'+res.seconds+'s'
+      +(res.cached?'（10 分钟内缓存）':'')+'\n'+rows.join('\n'),
+      '要看正文可以用 fetch_url 打开某一条的网址');
+  }
+  if(name==='fetch_url'){
+    if(!res.ok)return '打开网页失败：'+(res.error||'未知原因')+'。可以换一条结果再试，或直接告诉用户打不开。';
+    return clipResult('《'+res.title+'》［'+res.site+'］\n'+res.url+'\n\n'+res.text
+      +(res.truncated?('\n…（原文约 '+res.chars+' 字，这里只给了前面一段）'):''),
+      '需要更多可以调大 max_chars 再读');
   }
   // ---------- 屏幕类工具 ----------
   if(name==='screen_info'&&res.ok)return '屏幕 '+res.width+'x'+res.height+' 物理像素，缩放 '+res.scale
@@ -9004,7 +8666,9 @@ const TOOL_ICONS={run_command:_ic('<polyline points="4 17 10 11 4 5"/><line x1="
   capture_screen:_ic('<path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/>'),
   screen_info:_ic('<rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/>'),
   list_windows:_ic('<rect x="3" y="3" width="18" height="18" rx="2"/><line x1="12" y1="3" x2="12" y2="21"/><line x1="3" y1="12" x2="21" y2="12"/>'),
-  read_screen_text:_ic('<rect x="5" y="2" width="14" height="20" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/>')};
+  read_screen_text:_ic('<rect x="5" y="2" width="14" height="20" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/>'),
+  web_search:_ic('<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><line x1="3" y1="12" x2="21" y2="12"/>'),
+  fetch_url:_ic('<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>')};
 function pushSection(g, label, title){
   if(!g) return null;
   const tl=g.tl||g.aiD; if(!tl) return null;
@@ -9020,7 +8684,8 @@ function pushSection(g, label, title){
 function toolLabel(name){
   const fixed={run_command:'运行命令',read_file:'读取文件',write_file:'写入文件',
     append_file:'追写文件',edit_file:'修改文件',list_dir:'查看目录',
-    find_files:'查找文件',make_dir:'新建目录',team_spawn:'子智能体'}[name];
+    find_files:'查找文件',make_dir:'新建目录',team_spawn:'子智能体',
+    web_search:'联网搜索',fetch_url:'读取网页'}[name];
   if(fixed)return fixed;
   const pm=pluginToolMeta(name);
   if(pm)return (pm.pluginName?pm.pluginName+' · ':'')+name;
@@ -9034,6 +8699,8 @@ function parseArgsLoose(a){
 function toolDetail(name,args){
   args=parseArgsLoose(args);
   if(name==='run_command') return args.command||'';
+  if(name==='web_search') return args.query||'';
+  if(name==='fetch_url') return args.url||'';
   if(isPluginTool(name)){
     // 插件工具的参数形态各异，压成一行 JSON 摘要供时间线展示
     try{
@@ -9354,7 +9021,63 @@ function toolCardGeneric(container, name, args, res){
     capture_screen:'截屏',click:'鼠标点击',move_mouse:'移动光标',scroll:'滚动屏幕',
     type_text:'输入文字',press_keys:'按键',focus_window:'切换窗口',
     media_status:'检查服务状态',understand_image:'识别图片',generate_image:'生成图片',
-    understand_video:'识别视频',generate_video:'生成视频'}[name]||name;
+    understand_video:'识别视频',generate_video:'生成视频',
+    web_search:'联网搜索',fetch_url:'读取网页'}[name]||name;
+
+  // ---------- 联网搜索卡片 ----------
+  // 不要把它渲染成一坨 JSON。用户想看见的是"她出门去了哪儿、带回了什么"：
+  // 搜索词一行，下面按编号列出标题 + 域名 + 摘要，链接可直接点开。
+  if(name==='web_search'){
+    if(!ok){
+      c.innerHTML='<div class="tool-card-hd"><span>🌐</span><span>联网搜索</span>'
+        +'<span class="st err">失败</span></div><pre>'+esc((res&&res.error)||'没有拿到结果')+'</pre>';
+      container.appendChild(c);return;
+    }
+    const rs=(res.results||[]);
+    let rows='';
+    rs.forEach(function(r,i){
+      const site=esc(r.site||'');
+      rows+='<div style="padding:8px 0;border-top:1px solid var(--border-color,rgba(255,255,255,.08))">'
+        +'<div style="display:flex;gap:6px;align-items:baseline">'
+        +'<span style="opacity:.45;font-size:11px;flex:none">'+(i+1)+'</span>'
+        +'<a href="'+esc(r.url)+'" target="_blank" rel="noopener noreferrer" '
+        +'style="color:var(--acc,#6ea8fe);text-decoration:none;font-weight:500">'+esc(r.title)+'</a>'
+        +'</div>'
+        +(site?'<div style="font-size:11px;opacity:.55;margin:2px 0 0 18px">'+site
+            +(r.hop?' · 跳转链接':'')+'</div>':'')
+        +(r.snippet?'<div style="font-size:12px;opacity:.78;margin:4px 0 0 18px;line-height:1.5">'
+            +esc(r.snippet)+'</div>':'')
+        +'</div>';
+    });
+    c.innerHTML='<div class="tool-card-hd"><span>🌐</span><span>联网搜索</span>'
+      +'<span class="st ok">'+rs.length+' 条</span>'
+      +(res.seconds!=null?'<span style="margin-left:auto;font-size:11px">'+res.seconds+'s</span>':'')
+      +'</div>'
+      +'<div style="padding:2px 0 6px;font-size:12px;opacity:.85">「'+esc(res.query||args.query||'')
+      +'」<span style="opacity:.5"> · '+esc(res.engine||'')
+      +(res.region==='cn'?' · 仅国内':(res.global_ok?' · 🌍 全球可达':' · 未接代理'))
+      +(res.cached?' · 缓存':'')+'</span></div>'
+      +(res.limited?'<div style="font-size:11px;color:#6ea8fe;margin:2px 0 6px">🌐 '+esc(res.limited_note||'')+'</div>':'')
+      +(res.weak?'<div style="font-size:11px;color:#d9a441;margin:2px 0 6px">⚠ 搜索引擎对这句的理解可能偏了，结果不一定对题，已提醒她逐条核对</div>':'')
+      +rows;
+    container.appendChild(c);return;
+  }
+  if(name==='fetch_url'){
+    if(!ok){
+      c.innerHTML='<div class="tool-card-hd"><span>🔗</span><span>读取网页</span>'
+        +'<span class="st err">失败</span></div><pre>'+esc((res&&res.error)||'打不开')+'</pre>';
+      container.appendChild(c);return;
+    }
+    c.innerHTML='<div class="tool-card-hd"><span>🔗</span><span>读取网页</span>'
+      +'<span class="st ok">'+(res.chars||0)+' 字</span>'
+      +(res.seconds!=null?'<span style="margin-left:auto;font-size:11px">'+res.seconds+'s</span>':'')
+      +'</div>'
+      +'<div style="font-size:12px;margin-bottom:4px"><a href="'+esc(res.url)+'" target="_blank" '
+      +'rel="noopener noreferrer" style="color:var(--acc,#6ea8fe);text-decoration:none">'
+      +esc(res.title||res.url)+'</a><span style="opacity:.5"> · '+esc(res.site||'')+'</span></div>'
+      +'<pre style="max-height:220px;overflow:auto">'+esc(res.text||'')+'</pre>';
+    container.appendChild(c);return;
+  }
   // 插件工具：卡片里直接展示参数与 stdout，用户不必再点开日志
   if(isPluginTool(name)){
     const pm=pluginToolMeta(name)||{};
@@ -9456,7 +9179,7 @@ function renderGenThink(g){
     td=document.createElement('div');td.className='thinking';
     td.title='点击展开/折叠思考过程';
     td.onclick=function(){this.classList.toggle('collapsed')};
-    td.innerHTML='<div class="think-toggle"><span class="tk-txt"></span><i class="tk-chev"></i></div><div class="think-body"></div>';
+    td.innerHTML='<div class="think-toggle"><i class="zx-think-ring"></i><span class="tk-txt"></span><i class="tk-chev"></i></div><div class="think-body"></div>';
     g.aiD.insertBefore(td,g.aiD.firstChild);
   }
   const body=td.querySelector('.think-body');
@@ -10029,6 +9752,9 @@ function openSettings(){
   tog('#setAgentMode',settings.agentMode);
   tog('#setScreenMode',settings.screenMode);
   tog('#setMediaMode',settings.mediaMode);
+  tog('#setWebMode',settings.webMode!==false);
+  {const wp=$('#setWebProxy');if(wp)wp.value=settings.webProxy||'';
+   const wr=$('#setWebRegion');if(wr)wr.value=settings.webRegion||'auto';}
   tog('#setHermesMode',settings.hermesTools);
   {const ws=$('#setWorkspace');if(ws)ws.value=settings.workspace||'C:\\qwen\\workspace';}
   tog('#setDraft',settings.draft);
@@ -10046,7 +9772,7 @@ function openSettings(){
   openModal('settingsModal');
   // 打开设置时也和后端对一次，避免两边不一致
   syncAgentFromServer();
-  loadIdleUnload(); refreshIdleState(); faceRefreshStatus(); lockRefreshSetting(); trustRefreshSetting(); haloRefreshSetting(); haloBgRefreshSetting(); haloQRefreshSetting(); framelessRefreshSetting(); loadModelDirs(); perfLoad();
+  loadIdleUnload(); refreshIdleState(); haloRefreshSetting(); haloBgRefreshSetting(); haloQRefreshSetting(); framelessRefreshSetting(); loadModelDirs(); perfLoad();
   // 上下文窗口可能刚变过（换模型/改 ctx），顺手刷新自动推算结果
   refreshCtxAndAuto();
 }
@@ -10211,6 +9937,9 @@ function saveSettingsFromUI(){
   // 界面上打开了、persistSettings 里仍是旧值，表现为"开关拨了没反应"
   settings.screenMode=tog('#setScreenMode');
   settings.mediaMode=tog('#setMediaMode');
+  settings.webMode=tog('#setWebMode');
+  {const wp=$('#setWebProxy');if(wp)settings.webProxy=wp.value.trim();
+   const wr=$('#setWebRegion');if(wr)settings.webRegion=wr.value;}
   settings.hermesTools=tog('#setHermesMode');
   {const ws=$('#setWorkspace');if(ws){const v=ws.value.trim();if(v)settings.workspace=v;}}
   settings.draft=tog('#setDraft');
@@ -10688,7 +10417,7 @@ function renderWelcome(){
   const w=document.createElement('div');w.className='welcome';
   const hour=new Date().getHours();
   const greet=hour<6?'夜深了':hour<12?'早上好':hour<14?'中午好':hour<18?'下午好':'晚上好';
-  w.innerHTML='<div class="welcome-wrap"><div class="zx-mascot-live" id="zxMascot"><div class="zx-mascot-rig" id="zxMascotRig"><div class="zx-mascot-halo"></div><div class="zx-mascot-hop"><div class="zx-mascot-sway" id="zxMascotSway"><img class="zx-mascot-main" alt="" decoding="async" draggable="false" data-defer-src="/media/mascot_full_open.png?v=2" onerror="this.onerror=null;this.dataset.miss=1"></div></div><div class="zx-mascot-shadow"></div></div><div class="zx-mascot-drone-wrap"><img class="zx-mascot-drone" src="/media/drone.png?v=2" alt="" onerror="this.style.display=&quot;none&quot;"></div><div class="zx-mascot-bubble" id="zxMascotBubble"></div></div><img src="/logo?v=3" class="welcome-logo" alt="ZENITH-X"><h2 class="welcome-title">开始构建</h2><p class="welcome-sub">本地智能助手 · 数据不出本机</p></div>';
+  w.innerHTML='<div class="welcome-wrap"><div class="zx-mascot-live" id="zxMascot"><div class="zx-mascot-rig" id="zxMascotRig"><div class="zx-mascot-halo"></div><div class="zx-mascot-hop"><div class="zx-mascot-sway" id="zxMascotSway"><img class="zx-mascot-main" alt="" decoding="async" draggable="false" data-defer-src="/media/mascot_full_open.png?v=10" onerror="this.onerror=null;this.dataset.miss=1"></div></div><div class="zx-mascot-shadow"></div></div><div class="zx-mascot-drone-wrap"><img class="zx-mascot-drone" src="/media/drone.png?v=2" alt="" onerror="this.style.display=&quot;none&quot;"></div><div class="zx-mascot-bubble" id="zxMascotBubble"></div></div><img src="/logo?v=3" class="welcome-logo" alt="ZENITH-X"><h2 class="welcome-title">开始构建</h2><p class="welcome-sub">本地智能助手 · 数据不出本机</p></div>';
   const grid=document.createElement('div');grid.className='quick-grid';
   const cards=[
     ['<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>','写段代码','帮我用 Python 写一个快速排序，并解释时间复杂度',''],
@@ -10700,16 +10429,19 @@ function renderWelcome(){
     ['<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>','画张图片','一只戴着宇航头盔的橘猫，赛博朋克风格，霓虹光影，高清','draw'],
     ['<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>','生成视频','一只小狐狸在雪山森林中快速奔跑，镜头跟随，白天，电影感','video'],
     ['<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>','从模板开始','代码审查、翻译、面试模拟…开局定好角色','tpl'],
-    ['<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>','会话回顾','按天看这段时间都在聊什么，点条目跳回原处','rev']
+    ['<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>','会话回顾','按天看这段时间都在聊什么，点条目跳回原处','rev'],
+    ['<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>','能力中心','联网搜索、操作电脑、读写文件、画图视频——一键开关都在这','caps']
   ];
   cards.forEach(([ico,t,p,md])=>{
     const c=document.createElement('button');c.className='quick-card';
     c.innerHTML='<span class="qc-ico">'+ico+'</span><h5>'+t+'</h5><p>'+esc(p)+'</p>';
-    c.onclick=()=>{if(md==='tpl'){tplOpen();return}if(md==='rev'){revOpen();return}if(md)setMode(md);userInput.value=p;autoResizeInput(userInput);updateCharCount();userInput.focus()};
+    c.onclick=()=>{if(md==='tpl'){tplOpen();return}if(md==='rev'){revOpen();return}if(md==='caps'){capsOpen();return}if(md)setMode(md);userInput.value=p;autoResizeInput(userInput);updateCharCount();userInput.focus()};
     grid.appendChild(c);
   });
   w.appendChild(grid);
-  const hint=document.createElement('div');hint.className='welcome-hint';hint.textContent='或者从这些开始 ↓';
+  const hint=document.createElement('div');hint.className='welcome-hint';
+  // ↓ 用内联 SVG 画：部分系统字体缺 U+2193 字形，会渲染成一根竖线像"1"
+  hint.innerHTML='或者从这些开始 <svg width="11" height="9" viewBox="0 0 11 9" style="vertical-align:-.5px"><path d="M1.5 1.5 5.5 7l4-5.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   w.appendChild(hint);
   const chips=document.createElement('div');chips.className='welcome-chips';
   ['总结这篇文章的核心观点','用通俗语言讲讲量子计算','帮我写一份周报模板','把这段英文翻译成中文'].forEach(t=>{
@@ -11552,6 +11284,18 @@ function hermesToolLines(){
   }).filter(function(s){return s.length>2});
 }
 // 注入到系统提示词末尾的整块内容（含协议说明）
+// 联网搜索的行为约定。放在 system 里（不是在用户消息前），因为它是
+// 稳定指令、每轮不变，不会破坏前缀缓存。
+function webPromptBlock(){
+  if(settings.webMode===false)return '';
+  return '\n\n【联网搜索】你可以调用 web_search 查实时信息、fetch_url 读网页原文。'
+    +'遇到最新事实、具体数字、新闻、价格、版本号、政策条款，或你自己不确定时，先搜再答，'
+    +'不要凭印象编。用到的外部信息要标出来源网站名和网址，让用户能核对。'
+    +'\n搜不到、页面打不开、或者结果明显答非所问时，直说"没查到"并说明卡在哪一步，'
+    +'绝不虚构搜索结果或假装读过某个网页。'
+    +'\n一次没搜到可以换更具体的词再试一次；正文被截断就调大 max_chars 或换一条来源。'
+    +'\n注意：搜索是只读操作，不要用它去提交表单、登录或做任何写操作。';
+}
 function hermesToolsBlock(){
   if(!hermesActive())return '';
   const lines=hermesToolLines();
@@ -11728,7 +11472,7 @@ function pushToolResultTurn(reqMsgs,call,name,shown){
 async function buildRequestMessages(s,visionTarget){
   const lastUserQ=(s.messages||[]).filter(m=>m.role!=='ai'&&(m.content||'').trim()).pop();
   const qText=lastUserQ?String(lastUserQ.content):'';
-  let sys=settings.systemPrompt+((s&&s.system)?('\n'+s.system):'')+chineseSysBlock()+agentPromptBlock()+teamPromptBlock()+hermesToolsBlock();
+  let sys=settings.systemPrompt+((s&&s.system)?('\n'+s.system):'')+chineseSysBlock()+agentPromptBlock()+askUserPromptBlock()+teamPromptBlock()+webPromptBlock()+hermesToolsBlock();
   // 每轮都会变的东西（记忆命中、示例、知识库、当前时间、历史摘要）绝不能放进 system：
   // system 排在最前面，改一个字，后面整段历史的前缀缓存就全作废了。表现就是
   // "聊到第十轮，每轮首字还要等十几秒"——因为整段历史被从头重算了一遍。
@@ -11785,6 +11529,11 @@ async function buildRequestMessages(s,visionTarget){
   // 被裁掉的那部分不直接丢弃：压成要点写回系统提示词，模型仍知道前文结论
   if(dropped.length&&settings.ctxCompact!==false){
     let dg=sessionDigest(s,dropped);
+    // 压缩可见性：这功能一直在默默干活，用户却完全无感知 —— 压缩批次变化时提示一次
+    if(dropped.length>=6&&s.digest&&s.digest.sig!==s.__compactSeen){
+      s.__compactSeen=s.digest.sig;
+      toast('📜 已把早期 '+dropped.length+' 条消息压缩成要点发给模型（原文仍保留在会话里）','info',3600);
+    }
     if(dg){
       // 摘要自己也占预算。把它算进去再收一次，避免"压缩完又超窗"或把输出空间挤没。
       // 第二遍只会多丢几条更旧的消息，而摘要按"最新在前"截断，所以内容基本不变。
@@ -14810,11 +14559,12 @@ async function checkConnection(silent){
           const el = window._loadStartAt
             ? Math.max(0, Math.round(Date.now()/1000 - window._loadStartAt))
             : Math.round((performance.now()-pageStartAt)/1000);
-          // 模型冷加载实测约 11 秒，给个粗略剩余时间，别让人以为卡死
+          // 超出估算后不要再喊"马上就好"：27B 这类模型首次加载接近一分钟，
+          // 一句"马上就好"喊到第 50 秒，只会让人以为卡死了。
           const rest=Math.max(0,Math.round(window._loadEta||11)-el);
           setStatus('wait',rest>0
             ? ('模型加载中… 已等 '+el+' 秒（约还需 '+rest+' 秒）· 现在就能打字，发送会自动排队')
-            : ('模型加载中… 已等 '+el+' 秒，通常马上就好 · 发送会自动排队'));
+            : ('模型加载中… 已等 '+el+' 秒，大模型首次加载约需一分钟 · 现在就能打字，发送会自动排队'));
         },1000);
       }
       // 双保险：除了轮询，再挂一个"等到就绪就补发"的任务。
@@ -18997,6 +18747,7 @@ document.addEventListener('keydown',e=>{
   }
   if(e.ctrlKey&&e.key.toLowerCase()==='n'){e.preventDefault();createNewSession()}
   if(e.ctrlKey&&e.key.toLowerCase()==='b'){e.preventDefault();toggleSidebar()}
+  if(e.ctrlKey&&e.shiftKey&&e.key.toLowerCase()==='w'){e.preventDefault();toggleWebMode()}
   if(e.ctrlKey&&e.key.toLowerCase()==='k'){e.preventDefault();$('#searchInput').focus()}
   if(e.ctrlKey&&e.key===','){e.preventDefault();openSettings()}
   if(e.ctrlKey&&e.shiftKey&&e.key.toLowerCase()==='t'){e.preventDefault();setTheme(settings.theme==='dark'?'light':'dark')}
@@ -33742,7 +33493,7 @@ body.zx5 .auth-sub{
   color:var(--zx-t-4);
 }
 body.zx5 #authErr{color:var(--zx-no)}
-body.zx5 .auth-card input{
+body.zx5 .auth-card input.auth-input{
   width:100%;
   margin-top:9px;
   height:var(--zx-h-md);
@@ -36902,9 +36653,9 @@ body.zx5.zx-calm .zx-mascot-rig{transform:none !important}
      -------------------------------------------------------------------- */
   function blink(slow) {
     if (!S.main) return;
-    setFace('/media/mascot_full_blink.png?v=2');
+    setFace('/media/mascot_full_blink.png?v=10');
     setTimeout(function () {
-      if (S.main && S.main.parentNode) setFace('/media/mascot_full_open.png?v=2');
+      if (S.main && S.main.parentNode) setFace('/media/mascot_full_open.png?v=10');
     }, slow ? 240 : 140);
   }
   function scheduleBlink() {
@@ -36930,7 +36681,7 @@ body.zx5.zx-calm .zx-mascot-rig{transform:none !important}
 
   function poke() {
     if (!S.main) return;
-    setFace('/media/mascot_full_poke.png?v=2');
+    setFace('/media/mascot_full_poke.png?v=10');
     if (S.live) {
       var cls = REACTIONS[S.reactionIdx % REACTIONS.length];
       S.reactionIdx++;
@@ -36951,7 +36702,7 @@ body.zx5.zx-calm .zx-mascot-rig{transform:none !important}
     S.pokeStreakT = setTimeout(function () { S.pokeStreak = 0 }, 1600);
     bubble(S.pokeStreak >= 3 ? POKE_SPAM : pick(POKE_LINES), 2600);
     setTimeout(function () {
-      if (S.main && S.main.parentNode) setFace('/media/mascot_full_open.png?v=2');
+      if (S.main && S.main.parentNode) setFace('/media/mascot_full_open.png?v=10');
     }, 950);
   }
 
@@ -37103,7 +36854,10 @@ body.zx5.zx-calm .zx-mascot-rig{transform:none !important}
     idle:   { headTilt: 0,     headDrop: 0,   swing: 1,    breath: 1,    look: 1 },
     listen: { headTilt: 0.012, headDrop: 1.2, swing: 0.45, breath: 1.35, look: 0.5 },
     think:  { headTilt: 0.055, headDrop: 0.4, swing: 0.7,  breath: 0.9,  look: 0.7 },
-    drowsy: { headTilt: 0.085, headDrop: 3.0, swing: 0.12, breath: 0.55, look: 0.15 }
+    drowsy: { headTilt: 0.085, headDrop: 3.0, swing: 0.12, breath: 0.55, look: 0.15 },
+    // 出门查资料：头微微歪、呼吸略快、马尾摆得活一点、视线更黏鼠标，
+    // 读起来像"正在翻一本很厚的书"
+    search: { headTilt: 0.040, headDrop: 0.5, swing: 1.30, breath: 1.20, look: 1.50 }
   };
 
   var S = {
@@ -37134,6 +36888,10 @@ body.zx5.zx-calm .zx-mascot-rig{transform:none !important}
       case 'genStart':
         setMood('listen'); break;             // 你在说话 / 她在生成，认真听着
       case 'genEnd':
+        setMood('idle'); break;
+      case 'search':
+        setMood('search'); break;             // 她出门了
+      case 'searchEnd':
         setMood('idle'); break;
     }
   }
@@ -37755,8 +37513,8 @@ body.zx5.zx-calm .zx-mascot-rig{transform:none !important}
     var start3d = function () {
       if (S.stage !== stage || S.box !== box) return;   // 期间换过落点或已 teardown
       hide2d(box);
-      fr.src = haloOrigin() + '/vendor/mascot3d.html?w=' + wh[0] + '&h=' + wh[1] +
-               '&fov=30&pad=1.02&model=/models/mascot_eyes_v2.glb&vv=14&mat=toon';
+      fr.src = haloOrigin() + '/vendor/mascot3d.html?cv=34&w=' + wh[0] + '&h=' + wh[1] +
+               '&fov=30&pad=1.02&model=/models/mascot_eyes_v29_cel.glb&vv=40&mat=toon&look=cel';
       stage.appendChild(fr);
       box.insertBefore(stage, box.firstChild);
       startPoll(fr);
@@ -38020,5 +37778,504 @@ body.zx5.zx-calm .zx-mascot-rig{transform:none !important}
 
 </script>
 
+<script>
+/* ===== 滑杆填充同步 =====
+   主题样式用 ::-webkit-slider-runnable-track 渐变 + --zx-fill 变量画
+   “已填充段”，但样式里只给了默认值 50% —— 没有任何脚本去更新它，
+   于是滑块 thumb 走到 35% 时填充还停在 50%，读数全靠右下角小字。
+   这里补上同步：初始一遍、input 事件实时跟、DOM 变更（页签切换）
+   后防抖重扫。 */
+(function(){
+  function zxRangeSync(el){
+    var min=parseFloat(el.min||0), max=parseFloat(el.max||100), v=parseFloat(el.value||0);
+    if (isNaN(min)||isNaN(max)||isNaN(v)) return;
+    var pct = max>min ? (v-min)*100/(max-min) : 0;
+    el.style.setProperty('--zx-fill', Math.max(0,Math.min(100,pct)).toFixed(2)+'%');
+  }
+  function zxRangeSyncAll(){
+    var els=document.querySelectorAll('input[type=range]');
+    for (var i=0;i<els.length;i++) zxRangeSync(els[i]);
+  }
+  document.addEventListener('input', function(e){
+    if (e.target && e.target.type==='range') zxRangeSync(e.target);
+  }, true);
+  if (window.MutationObserver){
+    var _zxRT=null;
+    new MutationObserver(function(){
+      if (_zxRT) return;
+      _zxRT=setTimeout(function(){ _zxRT=null; zxRangeSyncAll(); },80);
+    }).observe(document.documentElement,{childList:true,subtree:true});
+  }
+  if (document.readyState==='loading') document.addEventListener('DOMContentLoaded', zxRangeSyncAll);
+  else zxRangeSyncAll();
+})();
+</script>
+
+<style>
+/* ===== 极简动效补充 =====
+   原则：≤200ms、只动 opacity/transform（不触发重排）、尊重系统"减少动态"设置。
+   208 个既有 @keyframes 之外，补三处没有过渡的交互点。 */
+@keyframes zxFadeUp{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+@keyframes zxFadeIn{from{opacity:0}to{opacity:1}}
+@keyframes zxPopIn{from{opacity:0;transform:translateY(6px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+/* 欢迎卡片依次浮现：10 张 × 28ms 间隔，0.18s 各自完成 */
+.quick-grid .quick-card{animation:zxFadeUp .18s ease-out backwards}
+.quick-grid .quick-card:nth-child(2){animation-delay:28ms}
+.quick-grid .quick-card:nth-child(3){animation-delay:56ms}
+.quick-grid .quick-card:nth-child(4){animation-delay:84ms}
+.quick-grid .quick-card:nth-child(5){animation-delay:112ms}
+.quick-grid .quick-card:nth-child(6){animation-delay:140ms}
+.quick-grid .quick-card:nth-child(7){animation-delay:168ms}
+.quick-grid .quick-card:nth-child(8){animation-delay:196ms}
+.quick-grid .quick-card:nth-child(9){animation-delay:224ms}
+.quick-grid .quick-card:nth-child(10){animation-delay:252ms}
+/* 模型菜单弹出动画 zx6-menu-in 已由 zx5 主题自带（.model-pop.show 高特异性规则），不重复加 */
+/* 会话切换：内容轻淡入，切过去不"闪" */
+#chatHistory.zx-fade{animation:zxFadeIn .14s ease-out}
+@media (prefers-reduced-motion:reduce){
+  .quick-grid .quick-card,.model-pop.show,#chatHistory.zx-fade{animation:none}
+}
+</style>
+
+<script>
+/* ===== 流式渲染合帧 + 会话切换淡入 ===== */
+(function(){
+  /* renderChunk：SSE 每 token 到达都同步调一次（40-60 次/秒），每次都写 DOM
+     并可能强制滚动。改成只标记脏位，浏览器下一帧统一画一次 —— 合并同一帧里
+     到达的多个 chunk，主线程不被推理流牵着跑，长回答更顺滑。 */
+  const origChunk=window.renderChunk;
+  if(typeof origChunk==='function'){
+    let raf=0;
+    window.renderChunk=function(){
+      if(raf)return;
+      raf=requestAnimationFrame(function(){raf=0;origChunk()});
+    };
+  }
+  /* 会话切换：内容轻淡入 */
+  const origSwitch=window.switchSession;
+  if(typeof origSwitch==='function'){
+    window.switchSession=function(){
+      const r=origSwitch.apply(this,arguments);
+      try{
+        const ch=document.getElementById('chatHistory');
+        if(ch){ch.classList.remove('zx-fade');void ch.offsetWidth;ch.classList.add('zx-fade')}
+      }catch(e){}
+      return r;
+    };
+  }
+})();
+</script>
+
+<style>
+/* ===== 能力中心 + 生成区美术精修 ===== */
+.caps-row{display:flex;align-items:center;gap:12px;padding:11px 6px;border-bottom:1px solid var(--border-color)}
+.caps-row:last-child{border-bottom:none}
+.caps-ico{font-size:18px;width:32px;text-align:center;flex-shrink:0}
+.caps-main{flex:1;min-width:0}
+.caps-t{font-size:13.5px;font-weight:600;color:var(--text-primary)}
+.caps-d{font-size:11.5px;color:var(--text-secondary);margin-top:3px;line-height:1.55}
+.caps-row .toggle{flex-shrink:0}
+.caps-sub{font-size:11.5px;color:var(--text-secondary);margin:2px 0 8px}
+/* 新消息入场：只动最新一条，切会话整页重渲染时不闪 */
+@keyframes zxMsgIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+#chatInner .msg:last-child{animation:zxMsgIn .16s ease-out}
+/* 代码块操作按钮 hover 强调色 */
+.code-actions button{transition:color .15s ease}
+.code-actions button:hover{color:var(--accent)}
+/* 生成中的模型名前小圆点：加载/生成中呼吸 */
+@media (prefers-reduced-motion:reduce){
+  #chatInner .msg:last-child{animation:none}
+}
+</style>
+
+<script>
+/* ===== 能力中心：让已有的能力被看见 =====
+   联网搜索 / 电脑操作 / 文件读写 / 画图视频这些模块早已存在，
+   但散在设置深处，用户不知道。这里给一张卡片、一个面板，一键开关。
+   开关直接改 settings 并 pushAgentConfig() 同步到后端 CFG。 */
+window.capsOpen=function(){
+  let m=document.getElementById('capsModal');
+  if(!m){
+    m=document.createElement('div');
+    m.className='modal';m.id='capsModal';
+    m.innerHTML='<div class="modal-wrap"><div class="modal-content" style="max-width:540px">'
+      +'<button class="modal-close" onclick="closeModal(\'capsModal\')">✕</button>'
+      +'<h3 style="margin:2px 0 4px">能力中心</h3>'
+      +'<div class="caps-sub">所有能力都在本机完成，数据不出机。开关即时生效并落盘。开「深度问答」她就会先查资料再回答。</div>'
+      +'<div id="capsList"></div>'
+      +'</div></div>';
+    document.body.appendChild(m);
+  }
+  const rows=[
+    {ico:'🧠',t:'深度问答（先查再答）',d:'像做研究一样回答：先检索知识库、联网查资料，必要时自己读文件再作答，而不是凭印象硬答。一键联动下方三个能力',
+     get:()=>settings.agentMode===true&&settings.webMode!==false&&settings.kbAuto!==false,
+     set:v=>{settings.agentMode=v;settings.kbAuto=v;settings.webMode=v}},
+    {ico:'💬',t:'向用户提问（ask_user）',d:'遇到需要拍板的地方，她会弹一个带选项的卡片问你，点一下她接着干',
+     get:()=>settings.askUserMode!==false,set:v=>{settings.askUserMode=v}},
+    {ico:'🌐',t:'联网搜索',d:'web_search 查资料、fetch_url 读网页正文；只读公网，不碰本机，「仅可查看」档也能用',
+     get:()=>settings.webMode!==false,set:v=>{settings.webMode=v}},
+    {ico:'🖥️',t:'操作电脑（Computer Use）',d:'截屏、读屏上文字、移动鼠标、点击、打字、切窗口；需要权限档 ≥「工作区内修改」',
+     get:()=>settings.screenMode===true,set:v=>{settings.screenMode=v}},
+    {ico:'📁',t:'文件读写（智能体）',d:'read_file / write_file / list_dir / find_files / run_command，按权限档约束路径',
+     get:()=>settings.agentMode===true,set:v=>{settings.agentMode=v}},
+    {ico:'🎨',t:'画图 / 视频',d:'文生图、图生图、文生视频（工具栏「画图」「视频」模式即入口）',
+     get:()=>settings.mediaMode===true,set:v=>{settings.mediaMode=v}},
+    {ico:'📚',t:'知识库自动检索',d:'上传文本建本地索引，提问时自动把相关片段注入回答（设置 → 工作台可管理）',
+     get:()=>settings.kbAuto!==false,set:v=>{settings.kbAuto=v}},
+    {ico:'📜',t:'上下文自动压缩',d:'长对话超出预算时，早期消息自动压成要点发给模型 —— 模型记得结论，原文留在你屏幕上',
+     get:()=>settings.ctxCompact!==false,set:v=>{settings.ctxCompact=v}},
+  ];
+  const list=m.querySelector('#capsList');
+  list.innerHTML=rows.map((r,i)=>
+    '<div class="caps-row"><div class="caps-ico">'+r.ico+'</div>'
+    +'<div class="caps-main"><div class="caps-t">'+r.t+'</div><div class="caps-d">'+r.d+'</div></div>'
+    +'<div class="toggle'+(r.get()?' on':'')+'" id="capsTg'+i+'" role="switch" aria-checked="'+r.get()+'"></div></div>').join('');
+  rows.forEach((r,i)=>{
+    document.getElementById('capsTg'+i).onclick=function(){
+      const nv=!r.get();r.set(nv);
+      this.classList.toggle('on',nv);
+      this.setAttribute('aria-checked',String(nv));
+      try{persistSettings()}catch(e){}
+      try{pushAgentConfig()}catch(e){}
+      toast(r.t+(nv?' 已开启':' 已关闭'), nv?'success':'info', 2000);
+    };
+  });
+  openModal('capsModal');
+};
+</script>
+
+<style>
+/* ===== 思考中动画 + 生成中流光 =====
+   「深度思考中」文字前的旋转环：只在思考进行中（.thinking-live）转，
+   折叠查看历史思考时不转。 */
+@keyframes zxThinkSpin{to{transform:rotate(360deg)}}
+/* 旋转环本体：由渲染 JS 在 tk-txt 前插入 <i class="zx-think-ring">（CSS 层叠打不过主题伪元素，直接给元素最稳） */
+.zx-think-ring{display:none;width:11px;height:11px;flex:0 0 auto;border-radius:50%;
+  border:2px solid color-mix(in srgb,var(--accent) 30%,transparent);
+  border-top-color:var(--accent);animation:zxThinkSpin .85s linear infinite}
+.thinking-live .zx-think-ring{display:inline-block}
+@media (prefers-reduced-motion:reduce){
+  .zx-think-ring{animation:none}
+  .thinking-live .zx-think-ring{display:none;border:none;background:var(--accent);width:8px;height:8px;border-radius:50%}
+  body.generating .msg.ai-msg:last-child::before{animation:none;opacity:.5}
+}
+/* ask_user 提问卡片 */
+.ask-opt{display:block;width:100%;text-align:left;padding:10px 14px;margin-top:8px;
+  border-radius:10px;border:1px solid var(--border-color);background:var(--glass);
+  color:var(--text-primary);font-size:13px;cursor:pointer;transition:border-color .15s ease,background .15s ease}
+.ask-opt:hover{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,transparent)}
+#askModalFree{margin-top:10px}
+.ask-q{font-size:14px;font-weight:600;color:var(--text-primary);line-height:1.55;margin:4px 0 6px}
+</style>
+<script>
+/* ===== ask_user：模型向用户提问的卡片 =====
+   模型调 ask_user(question, options) → 这里弹卡 → 用户点选/输入 →
+   结果作为工具结果回灌给模型。不走后端（纯交互，无权限敏感）。 */
+window.askUserModal=async function(args){
+  const q=String(args&&args.question||'').trim();
+  const opts=(Array.isArray(args&&args.options)?args.options:[]).map(function(x){return String(x).trim()})
+    .filter(Boolean).slice(0,6);
+  if(!q||!opts.length)return {ok:false,denied:true,error:'提问缺少问题或选项'};
+  let m=document.getElementById('askModal');
+  if(!m){
+    m=document.createElement('div');
+    m.className='modal';m.id='askModal';
+    m.innerHTML='<div class="modal-wrap"><div class="modal-content" style="max-width:520px">'
+      +'<button class="modal-close" onclick="askModalDone(null)">✕</button>'
+      +'<div class="ask-q" id="askModalQ"></div>'
+      +'<div id="askModalOpts"></div>'
+      +'<div style="display:flex;gap:8px;margin-top:12px">'
+      +'<input id="askModalFree" class="search-box-in" style="flex:1;height:36px;text-align:left;padding:0 12px;'
+      +'border-radius:9px;border:1px solid var(--border-color);background:var(--glass);color:var(--text-primary);font-size:13px;outline:none" placeholder="或者自己输入回答…">'
+      +'<button class="save" id="askModalSend" style="width:auto;padding:0 16px">回答</button>'
+      +'</div></div></div>';
+    document.body.appendChild(m);
+  }
+  document.getElementById('askModalQ').textContent=q;
+  const optsEl=document.getElementById('askModalOpts');
+  optsEl.innerHTML=opts.map(function(o){return '<button class="ask-opt">'+esc(o)+'</button>'}).join('');
+  const free=document.getElementById('askModalFree');
+  free.value='';
+  return await new Promise(function(resolve){
+    let done=false;
+    const finish=function(v){
+      if(done)return;done=true;
+      closeModal('askModal');
+      resolve(v===null?{ok:false,denied:true,error:'用户跳过了这个问题'}:{ok:true,choice:v});
+    };
+    window.askModalDone=finish;
+    optsEl.querySelectorAll('.ask-opt').forEach(function(b){b.onclick=function(){finish(b.textContent)}});
+    document.getElementById('askModalSend').onclick=function(){const v=free.value.trim();if(v)finish(v)};
+    free.onkeydown=function(e){if(e.key==='Enter'){const v=free.value.trim();if(v)finish(v)}};
+    openModal('askModal');
+    setTimeout(function(){const b=optsEl.querySelector('.ask-opt');if(b)b.focus()},120);
+  });
+};
+</script>
+<style>
+/* ============================================================
+   炫酷动效包 v2 —— 彩虹流光 / 粒子陀螺 / 弹性入场 / 扫光
+   全部只动 transform / opacity / background / --angle（合成器友好），
+   prefers-reduced-motion 下整体降级为静态。
+   ============================================================ */
+@property --zx-a{syntax:"<angle>";inherits:false;initial-value:0deg}
+@keyframes zxSpinA{to{--zx-a:360deg}}
+@keyframes zxSpin{to{transform:rotate(360deg)}}
+@keyframes zxBreathe{0%,100%{opacity:.55;transform:scale(1)}50%{opacity:1;transform:scale(1.12)}}
+
+/* —— 思考中：彩虹陀螺（双环反向 + 中心脉冲 + 色相流转）—— */
+.zx-think-ring{
+  position:relative;width:15px;height:15px;border:none;border-radius:50%;
+  background:conic-gradient(from var(--zx-a),
+    var(--accent) 0 70deg,transparent 110deg 360deg);   /* 单色亮弧：跟随主题 */
+  -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 2px),#000 calc(100% - 1.6px));
+  mask:radial-gradient(farthest-side,transparent calc(100% - 2px),#000 calc(100% - 1.6px));
+  animation:zxSpinA 1.05s linear infinite;
+  margin-left:-13px;   /* 盖住主题的静态点 */
+}
+/* 轨道粒子：一颗小光点随环公转 */
+.zx-think-ring::before{
+  content:"";position:absolute;top:-3px;left:calc(50% - 2px);width:4px;height:4px;border-radius:50%;
+  background:var(--accent);box-shadow:0 0 5px color-mix(in srgb,var(--accent) 80%,transparent);
+  transform-origin:50% calc(50% + 7.5px);
+  animation:zxOrbit 1.05s linear infinite;
+}
+@keyframes zxOrbit{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+.zx-think-ring::after{
+  content:"";position:absolute;inset:4.5px;border-radius:50%;
+  background:var(--accent);box-shadow:0 0 6px color-mix(in srgb,var(--accent) 70%,transparent);
+  animation:zxBreathe 1.15s ease-in-out infinite;
+}
+body.zx5 .thinking-live .think-toggle{gap:9px}
+
+/* —— 生成中：AI 气泡彩虹流光边框（conic 旋转 + mask 边框）—— */
+@keyframes zxGenFade{0%,100%{opacity:.35}50%{opacity:1}}
+body.generating .msg.ai-msg:last-child{position:relative;overflow:visible}
+body.generating .msg.ai-msg:last-child::before{
+  content:"";position:absolute;inset:-2px;border-radius:inherit;padding:1.6px;
+  background:conic-gradient(from var(--zx-a),
+    transparent 0 30%,var(--accent) 46%,transparent 62% 100%);   /* 一束主题色光绕框 */
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+  -webkit-mask-composite:xor;mask-composite:exclude;
+  animation:zxSpinA 2.2s linear infinite, zxGenFade 2.2s ease-in-out infinite;
+  pointer-events:none;z-index:1;
+}
+/* 流式光标发光 */
+#streamCaret,.stream-caret{
+  box-shadow:0 0 9px 1px color-mix(in srgb,var(--accent) 70%,transparent) !important;
+}
+
+/* —— 消息入场：弹性上浮 —— */
+@keyframes zxMsgIn2{0%{opacity:0;transform:translateY(12px) scale(.965)}
+  62%{opacity:1;transform:translateY(-2px) scale(1.008)}
+  100%{opacity:1;transform:translateY(0) scale(1)}}
+#chatInner .msg:last-child{animation:zxMsgIn2 .34s cubic-bezier(.22,1.2,.36,1)}
+
+/* —— toast 弹性滑入 —— */
+@keyframes zxToastPop{0%{opacity:0;transform:translateY(-16px) scale(.9)}
+  58%{opacity:1;transform:translateY(3px) scale(1.03)}
+  100%{opacity:1;transform:translateY(0) scale(1)}}
+.toast{animation:zxToastPop .38s cubic-bezier(.22,1.35,.36,1) !important}
+
+/* —— 弹窗 / 模型菜单 弹性开启 —— */
+@keyframes zxModalPop{0%{opacity:0;transform:translateY(16px) scale(.94)}
+  100%{opacity:1;transform:translateY(0) scale(1)}}
+.modal.active .modal-content{animation:zxModalPop .34s cubic-bezier(.22,1.3,.36,1) !important}
+.model-pop.show{animation:zxModalPop .3s cubic-bezier(.22,1.3,.36,1) !important}
+
+/* —— 工具卡循环扫光 —— */
+@keyframes zxCardShine{0%{transform:translateX(-120%)}55%,100%{transform:translateX(260%)}}
+.tool-card{position:relative}
+.tool-card::after{
+  content:"";position:absolute;top:0;bottom:0;left:0;width:38%;pointer-events:none;
+  background:linear-gradient(100deg,transparent,color-mix(in srgb,var(--accent) 14%,transparent),transparent);
+  animation:zxCardShine 2.8s ease-in-out infinite;
+}
+
+/* —— 欢迎标题流光 —— */
+@keyframes zxShimmer{to{background-position:-140% 0}}
+body .welcome-title{
+  background:linear-gradient(100deg,var(--text-primary) 40%,var(--accent) 50%,var(--text-primary) 60%);
+  background-size:240% 100%;
+  -webkit-background-clip:text;background-clip:text;
+  -webkit-text-fill-color:transparent;color:transparent;
+  animation:zxShimmer 3.4s linear infinite;
+}
+
+/* —— 欢迎卡片 hover 浮起光晕 —— */
+.quick-card{transition:transform .2s cubic-bezier(.22,1.2,.36,1),box-shadow .2s ease,border-color .2s ease}
+.quick-card:hover{transform:translateY(-3px) scale(1.015);
+  box-shadow:0 10px 26px -8px color-mix(in srgb,var(--accent) 38%,transparent);
+  border-color:color-mix(in srgb,var(--accent) 45%,var(--border-color))}
+
+@media (prefers-reduced-motion:reduce){
+  .zx-think-ring,body.generating .msg.ai-msg:last-child::before,
+  #chatInner .msg:last-child,.toast,.modal.active .modal-content,.model-pop.show,
+  .tool-card::after,body .welcome-title{animation:none !important}
+  .zx-think-ring{background:var(--accent);-webkit-mask:none;mask:none}
+  .zx-think-ring::before{display:none}
+  body .welcome-title{background:none;-webkit-text-fill-color:currentColor;color:var(--text-primary)}
+  .quick-card:hover{transform:none}
+  #zxParticles{display:none}
+}
+</style>
+<script>
+/* ===== 全局线条粒子背景 =====
+   极简粒子网络：低透明度的主题色光点缓慢漂移，彼此靠近时连一条更淡的线。
+   canvas 固定在 body 最底层 —— 聊天/欢迎区背景透明所以能透出，
+   侧栏/顶栏/输入区自带不透明背景自然遮住，功能区不受干扰。
+   性能：粒子数随面积自适应用上限，rAF 驱动；页面隐藏时跳过绘制；
+   主题切换后 1 秒内跟随新 accent 色；prefers-reduced-motion 时不启动。 */
+(function(){
+  try{
+    if(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+    if(window.__zxParticles)return; window.__zxParticles=1;
+    const c=document.createElement('canvas');c.id='zxParticles';
+    c.style.cssText='position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none';
+    document.body.insertBefore(c,document.body.firstChild);
+    const ctx=c.getContext('2d');
+    let W=0,H=0,pts=[],accCache={t:0,col:'143,58,77'};
+    function accRGB(){
+      const now=Date.now();
+      if(now-accCache.t<1000)return accCache.col;
+      accCache.t=now;
+      const v=(getComputedStyle(document.body).getPropertyValue('--accent')||'').trim();
+      let m=v.match(/^#([0-9a-fA-F]{6})$/);
+      if(m){const n=parseInt(m[1],16);
+        accCache.col=((n>>16)&255)+','+((n>>8)&255)+','+(n&255);return accCache.col}
+      const r=v.match(/(\d+)[,\s]+(\d+)[,\s]+(\d+)/);
+      if(r){accCache.col=r[1]+','+r[2]+','+r[3];return accCache.col}
+      return accCache.col;
+    }
+    function resize(){
+      W=c.width=Math.round(innerWidth*(devicePixelRatio||1));
+      H=c.height=Math.round(innerHeight*(devicePixelRatio||1));
+      c.style.width=innerWidth+'px';c.style.height=innerHeight+'px';
+      const n=Math.max(18,Math.min(52,Math.round(innerWidth*innerHeight/34000)));
+      pts=[];
+      for(let i=0;i<n;i++)pts.push({x:Math.random()*W,y:Math.random()*H,
+        vx:(Math.random()-.5)*.32,vy:(Math.random()-.5)*.32,
+        r:(Math.random()*1.3+.7)*(devicePixelRatio||1)});
+    }
+    function frame(){
+      requestAnimationFrame(frame);
+      if(document.hidden)return;
+      ctx.clearRect(0,0,W,H);
+      const col=accRGB(),D=(devicePixelRatio||1),LINK=130*D,LINK2=LINK*LINK;
+      const mse=window.__zxMouse;
+      if(mse&&mse.x>=0){
+        for(const pt of pts){
+          const mdx=pt.x/D-mse.x,mdy=pt.y/D-mse.y,md2=mdx*mdx+mdy*mdy,R=120;
+          if(md2<R*R&&md2>0.01){
+            const md=Math.sqrt(md2),f=(1-md/R)*15;
+            pt.ox=(pt.ox||0)+((mdx/md)*f-(pt.ox||0))*0.16;
+            pt.oy=(pt.oy||0)+((mdy/md)*f-(pt.oy||0))*0.16;
+          }else{pt.ox=(pt.ox||0)*0.88;pt.oy=(pt.oy||0)*0.88}
+        }
+      }
+      for(let i=0;i<pts.length;i++)for(let j=i+1;j<pts.length;j++){
+        const ax=pts[i].x+(pts[i].ox||0)*D,ay=pts[i].y+(pts[i].oy||0)*D;
+        const bx=pts[j].x+(pts[j].ox||0)*D,by=pts[j].y+(pts[j].oy||0)*D;
+        const dx=ax-bx,dy=ay-by,d2=dx*dx+dy*dy;
+        if(d2<LINK2){
+          ctx.strokeStyle='rgba('+col+','+((1-d2/LINK2)*0.13).toFixed(3)+')';
+          ctx.lineWidth=D*0.6;
+          ctx.beginPath();ctx.moveTo(ax,ay);ctx.lineTo(bx,by);ctx.stroke();
+        }
+      }
+      for(const pt of pts){
+        pt.x+=pt.vx*D;pt.y+=pt.vy*D;
+        if(pt.x<0||pt.x>W)pt.vx=-pt.vx;
+        if(pt.y<0||pt.y>H)pt.vy=-pt.vy;
+        ctx.fillStyle='rgba('+col+',0.26)';
+        ctx.beginPath();ctx.arc(pt.x+(pt.ox||0)*D,pt.y+(pt.oy||0)*D,pt.r,0,6.2832);ctx.fill();
+      }
+    }
+    window.addEventListener('resize',resize);
+    window.__zxMouse={x:-1,y:-1};
+    window.addEventListener('pointermove',function(e){
+      window.__zxMouse.x=e.clientX;window.__zxMouse.y=e.clientY;
+    },{passive:true});
+    document.documentElement.addEventListener('mouseleave',function(){window.__zxMouse.x=-1});
+    resize();requestAnimationFrame(frame);
+  }catch(e){}
+})();
+</script>
+<style>
+/* ============================================================
+   交互动效包：涟漪 / 开场揭幕 / 菜单级联 / 提问卡级联
+   ============================================================ */
+/* 点击涟漪：从按下点扩散的 accent 圆环（事件委托动态生成） */
+.zx-ripple{position:absolute;border-radius:50%;pointer-events:none;
+  background:radial-gradient(circle,color-mix(in srgb,var(--accent) 30%,transparent) 0%,transparent 68%);
+  transform:scale(0);animation:zxRip .55s ease-out forwards}
+@keyframes zxRip{to{transform:scale(2.6);opacity:0}}
+button,.quick-card,.welcome-chip,.ask-opt,.model-item{position:relative;overflow:hidden}
+/* 溢出裁切对下拉类按钮有风险：菜单触发按钮等不裁 */
+#modelBtn,#moreBtn,#ctxBtn{overflow:visible}
+/* 开场揭幕：logo 描边环 + 淡出 */
+#zxSplash{position:fixed;inset:0;z-index:99999;background:var(--bg-color);
+  display:flex;align-items:center;justify-content:center;flex-direction:column;gap:18px;
+  transition:opacity .45s ease,transform .45s ease}
+#zxSplash.zx-splash-out{opacity:0;transform:scale(1.05);pointer-events:none}
+#zxSplash img{width:52px;height:52px;border-radius:12px;animation:zxBreathe 1.1s ease-in-out infinite}
+#zxSplash circle{stroke-dasharray:170;stroke-dashoffset:170;animation:zxDash .8s ease-out forwards}
+@keyframes zxDash{to{stroke-dashoffset:0}}
+/* 模型菜单项级联入场 */
+@keyframes zxMenuIn{from{opacity:0;transform:translateX(-10px)}to{opacity:1;transform:translateX(0)}}
+.model-pop.show .model-item{animation:zxMenuIn .24s cubic-bezier(.22,1.2,.36,1) backwards}
+.model-pop.show .model-item:nth-child(2){animation-delay:30ms}
+.model-pop.show .model-item:nth-child(3){animation-delay:60ms}
+.model-pop.show .model-item:nth-child(4){animation-delay:90ms}
+.model-pop.show .model-item:nth-child(5){animation-delay:120ms}
+.model-pop.show .model-item:nth-child(6){animation-delay:150ms}
+.model-pop.show .model-item:nth-child(7){animation-delay:180ms}
+.model-pop.show .model-item:nth-child(n+8){animation-delay:210ms}
+/* ask_user 选项级联 */
+.modal.active .ask-opt{animation:zxMenuIn .24s cubic-bezier(.22,1.2,.36,1) backwards}
+.modal.active .ask-opt:nth-child(2){animation-delay:40ms}
+.modal.active .ask-opt:nth-child(3){animation-delay:80ms}
+.modal.active .ask-opt:nth-child(4){animation-delay:120ms}
+/* 会话列表项 hover 滑入感 */
+.chat-item,.session-item{transition:transform .15s ease,background .15s ease}
+.chat-item:hover,.session-item:hover{transform:translateX(2px)}
+@media (prefers-reduced-motion:reduce){
+  .zx-ripple,#zxSplash{display:none !important}
+  .model-pop.show .model-item,.modal.active .ask-opt{animation:none !important}
+  .chat-item:hover,.session-item:hover{transform:none}
+}
+</style>
+<script>
+/* ===== 开场揭幕：logo 描边环 → 淡出揭开界面（每次页面加载=一次启动） ===== */
+(function(){
+  try{
+    if(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+    const sp=document.createElement('div');sp.id='zxSplash';
+    sp.innerHTML='<img src="/logo" alt="">'
+      +'<svg width="66" height="66" viewBox="0 0 66 66" style="position:absolute">'
+      +'<circle cx="33" cy="33" r="27" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linecap="round"/></svg>';
+    document.body.appendChild(sp);
+    setTimeout(function(){sp.classList.add('zx-splash-out')},760);
+    setTimeout(function(){sp.remove()},1260);
+  }catch(e){}
+})();
+/* ===== 全局点击涟漪（事件委托） ===== */
+(function(){
+  document.addEventListener('pointerdown',function(e){
+    const b=e.target.closest('button,.quick-card,.welcome-chip,.ask-opt,.model-item');
+    if(!b||b.disabled)return;
+    if(b.dataset.zxRip==='1')return;
+    try{
+      const r=b.getBoundingClientRect();
+      const d=Math.max(r.width,r.height)*1.15;
+      const s=document.createElement('span');s.className='zx-ripple';
+      s.style.width=d+'px';s.style.height=d+'px';
+      s.style.left=(e.clientX-r.left-d/2)+'px';s.style.top=(e.clientY-r.top-d/2)+'px';
+      b.appendChild(s);
+      setTimeout(function(){s.remove()},620);
+    }catch(err){}
+  },{passive:true});
+})();
+</script>
 </body>
 </html>

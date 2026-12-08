@@ -165,8 +165,17 @@ def kv_bytes(gg, ctx, cache_type="q8_0"):
 def gpu_vram():
     """返回 (总显存 MiB, 空闲显存 MiB)；查不到返回 (0, 0)。
 
-    只问 nvidia-smi，不引入额外依赖。多卡时取空闲最多的一张。
+    先走 zx_gpu 的 NVML 直调（<1ms，带 1s 缓存）；NVML 打不开时它内部会退回
+    nvidia-smi。多卡时取空闲最多的一张。这个函数在每次启动模型（build_cmd →
+    _plan_params）时都会被调，原来每次都要拉起一个 ~185ms 的 nvidia-smi。
     """
+    try:
+        import zx_gpu
+        t, fr = zx_gpu.vram_best()
+        if fr > 0:
+            return (t, fr)
+    except Exception:
+        pass
     import subprocess
     try:
         kwargs = {}

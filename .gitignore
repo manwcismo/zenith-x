@@ -4,6 +4,13 @@ sd/
 llama-*-bin-*/
 cudart-*/
 _vendor/
+
+# 第三方运行时的另一处落点：ComfyUI 全套源码 + TripoSR + 预编译 wheel。
+# 这三个目录合计约 15 GB、近 4 万个文件，且都能按脚本重装，不入库。
+# 注意：tools/art/ 下是自写的素材生成脚本，要保留，不要整目录忽略。
+tools/comfy/
+tools/gen3d/
+tools/wheels/
 *.zip
 *.7z
 *.exe
@@ -66,3 +73,9 @@ __pycache__/
 .idea/
 Thumbs.db
 desktop.ini
+
+# ── 模型处理产物：可由脚本重新生成，只保留体积小的报告 ───────────
+cel_models/*.glb
+cel_models/*.gltf
+optimized_models/*.glb
+optimized_models/*.gltf

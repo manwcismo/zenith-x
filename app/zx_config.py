@@ -40,9 +40,10 @@ def load_config():
         "jinja": True,
         "reasoning_effort": "medium",
         "reasoning_budget": -1,
-        # 空闲多少分钟自动卸载模型（0 = 永不）。默认 10 分钟：
-        # 这个模型光权重就要十几 GB 显存，闲置半小时还占着就是耍流氓。
-        "idle_unload_min": 10,
+        # 空闲多少分钟自动卸载模型（0 = 永不）。默认 30 分钟：
+        # 卸载是免费的，重新加载不是 —— 密集模型要 60-76 秒、MoE 也要 9 秒，
+        # 10 分钟就卸等于"离开泡杯咖啡回来再等一次加载"。30 分钟兼顾省显存与体感。
+        "idle_unload_min": 30,
         # 额外模型目录：模型散在别的盘也能扫到（设置里一行一个）
         "model_dirs": [],
         "extra_args": ["--n-cpu-moe", "24"],
@@ -67,6 +68,18 @@ def load_config():
         "frameless": True,
         "screen_ocr": True,
         "media_mode": False,
+        # 联网搜索：默认开启。用户要的就是"她能自己查资料"，
+        # 再让他在设置里翻开关属于白瞎了这个功能。
+        # 每次搜索只发一两个请求（几十到几百 KB），10 分钟内同问题走缓存，
+        # 对流量敏感的用户可以在设置里关掉。
+        "web_mode": True,
+        # 联网搜索的出口与范围：
+        #   web_proxy  形如 http://127.0.0.1:7890。填了之后 Google/DuckDuckGo/维基
+        #              才会被启用；不填就只能访问直连可达的站点（国内 + HN/arXiv）。
+        #              只支持 HTTP 代理，socks5 需要额外依赖，这里不做半吊子支持。
+        #   web_region auto=中文走国内、英文走全球；cn=只用国内；global=优先全球
+        "web_proxy": "",
+        "web_region": "auto",
         "video_wait_seconds": 900,
         "_cfg_version": 0,
     }
@@ -103,6 +116,11 @@ def load_config():
                 _ea += ["--n-cpu-moe", "24"]
                 cfg["extra_args"] = _ea
                 _ZX.logging.info("已启用 MoE 专家 CPU 协同：--n-cpu-moe 24")
+            # v2→v3：空闲卸载旧默认 10 分钟太激进（卸载免费，重新加载要几十秒），
+            # 还是 10 的按旧默认迁到 30；用户显式设过其它值的不动。
+            if int(cfg.get("idle_unload_min") or 0) == 10:
+                cfg["idle_unload_min"] = 30
+                _ZX.logging.info("空闲自动卸载阈值已从旧默认 10 分钟放宽到 30 分钟")
         except Exception as e:
             _ZX.logging.error("性能档位迁移失败: %s", e)
         cfg["_cfg_version"] = _ZX._CFG_VERSION

@@ -15,6 +15,7 @@
 <div id="glow"></div>
 <script src="/vendor/three/three.min.js"></script>
 <script src="/vendor/three/GLTFLoader.js"></script>
+<script src="/vendor/three/OutlineEffect.js"></script>
 <script>
 /* 3D 吉祥物舞台（iframe 内）。
 
@@ -37,6 +38,64 @@
   var MODEL = q.get('model') || '/models/mascot.glb';
   var STICKER = q.get('sticker') || '/media/mascot_full_open.png';
 
+  /* ===== 参考模型方案（C:\3dmodles 的 28 个包 / 34 个 .blend + VRM/PMX/glTF 归纳）=====
+     低金属度(0~0.1)、高粗糙度(0.5~0.9)、ShaderToRGB 阶梯、薄 Solidify 描边、
+     语义化部件命名。参数写在 *_cel.glb 的 material.extras.zxCel 里（GLTFLoader 会
+     把 extras 放进 material.userData），这里只负责应用；换模型不必改 html。
+     &look=original 可一键回到改造前的观感（不改文件即可 A/B 对比 / 回滚）。 */
+  var LOOK = (q.get('look') || 'cel').toLowerCase();
+  var CEL = {
+    ramp:          [0.60, 0.82, 0.94, 1.0],  // 参考 ShaderToRGB：暗端被抬到 0.974
+    outlineScale:  0.95,                     // 参考 Solidify 厚度中位数约 0.0025，偏薄
+    emissiveBoost: 0.36,                     // 改造前 0.10
+    colorGain:     1.18,                     // glTF baseColorFactor 上限 1.0，运行时再乘一次
+    posterize:     5,                        // ShaderToRGB 硬色阶数（参考 ValToRGB）
+    saturation:    1.12,                     // 二次元色块：饱和度略增（过高会脏）
+    hemisphere:    0.78, key: 1.18, rim: 0.60,
+    rimBase:       0.80, rimAmp: 0.10,
+    thickness:     0.0048
+  };
+  var LEGACY = {
+    ramp:          [0.282, 0.549, 0.863, 1],
+    outlineScale:  1, emissiveBoost: 0.10, colorGain: 1,
+    posterize:     0, saturation: 1,
+    hemisphere:    0.50, key: 0.86, rim: 0.40,
+    rimBase:       0.82, rimAmp: 0.16,
+    thickness:     0.006
+  };
+  var CUR = (LOOK === 'original') ? LEGACY : CEL;
+  if (q.get('posterize') !== null) CUR.posterize = parseInt(q.get('posterize'), 10) || 0;
+  function rampBytes(v) {
+    var b = new Uint8Array(v.length);
+    for (var i = 0; i < v.length; i++) {
+      b[i] = Math.max(0, Math.min(255, Math.round(v[i] * 255)));
+    }
+    return b;
+  }
+  /* cel 阶梯（0~1）。&ramp=0.55,0.85,1 可临时覆盖（优先级高于模型自带参数）。 */
+  /* 调试：&dbg=parts 时把每个 Part* 材质染成纯色，用来肉眼核对分类是否正确。 */
+  var DBG = (q.get('dbg') || '') === 'parts';
+  /* 逐部件描边厚度。模型按高度切成 头/身/脚 三段（各自独立材质），
+     所以头发能把描边压到几乎不用，身体才敢用粗线。
+     oth=头 otb=身 otf=脚，ot=其余（眼睛等已排除描边的小件）。 */
+  /* 厚度写在材质名里：PartT0012 = 0.0012（后四位 = 厚度 × 10000）。
+     这样"头部细、身体粗"的渐变分段由数据文件自描述，html 不用维护对照表。
+     这样做的目的：把 0.012 -> 0.002 的跳变摊成 8 段，单段差约 0.00125 NDC，
+     在 120x179 的槽里是亚像素，所以垂下的双马尾上不会再出现一条粗细台阶。
+     ots 是全局倍数，临时试粗细用：&ots=1.5 */
+  var OTS = parseFloat(q.get('ots') || '1');
+  function partThickness(name) {
+    var m = /^PartT(\d{4})$/.exec(name || '');
+    return m ? (parseInt(m[1], 10) / 10000) * OTS : null;
+  }
+  var RAMP = rampBytes((function () {
+    var s = q.get('ramp');
+    if (!s) return CUR.ramp.slice();
+    var v = s.split(',').map(function (x) { return parseFloat(x); })
+             .filter(function (x) { return isFinite(x); });
+    return v.length ? v : CUR.ramp.slice();
+  })());
+
   var st = { ready: false, failed: null, morphs: 0, frames: 0 };
   window.__state = st;
 
@@ -58,6 +117,24 @@
   renderer.setPixelRatio(Math.min(Math.max(window.devicePixelRatio || 1, 2), 2.5));
   renderer.setSize(W, H);
   renderer.outputEncoding = THREE.sRGBEncoding;
+
+  /* 官方 OutlineEffect（three r147 的 examples/js/effects/OutlineEffect.js，取自 unpkg）。
+     原理：把全场景材质临时换成描边材质再渲一遍（BackSide + 屏幕空间法线外扩）。
+     它的顶点着色器自带 skinning_pars_vertex / skinbase_vertex / skinnormal_vertex /
+     skinning_vertex 四段 include，所以蒙皮件跟着骨骼走，不会像缩放外壳那样停在绑定姿态。
+     外扩量在 project_vertex 之后乘 pos.w 归一化，因此是恒定的屏幕像素宽度，
+     不随镜头远近变粗变细。建不出来就退回普通渲染，不影响主体。 */
+  var outlineFx = null;
+  try {
+    outlineFx = new THREE.OutlineEffect(renderer, {
+      defaultThickness: parseFloat(q.get('ot') || String(CUR.thickness)),
+      defaultColor: (LOOK === 'original') ? [0.04, 0.03, 0.05] : [0.09, 0.05, 0.12],
+      defaultAlpha: 1.0,
+      defaultKeepAlive: true
+    });
+  } catch (eOE) {
+    outlineFx = null;
+  }
   /* 不用 ACES：AI 贴图已经带烘焙色调，再做一次电影色调会偏色发灰 */
   renderer.toneMapping = THREE.NoToneMapping;
   document.body.appendChild(renderer.domElement);
@@ -67,9 +144,9 @@
   // 贴图自带烘焙光影：只给很轻的环境 + 一盏主光，避免过曝
   // 二渲三：光照要弱，靠贴图自身的明暗（toon 阶梯）来表现立体
   // 深色界面下她原本是一团黑：环境光抬一点、主光给足，脸才立得住
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x333a4c, 0.50));
-  var key = new THREE.DirectionalLight(0xfff4ea, 0.86); key.position.set(1.3, 2.2, 2.6); scene.add(key);
-  var rim = new THREE.DirectionalLight(0x9fc0ff, 0.40); rim.position.set(-1.2, 1.6, -2.2); scene.add(rim);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x333a4c, CUR.hemisphere));
+  var key = new THREE.DirectionalLight(0xfff4ea, CUR.key); key.position.set(1.3, 2.2, 2.6); scene.add(key);
+  var rim = new THREE.DirectionalLight(0x9fc0ff, CUR.rim); rim.position.set(-1.2, 1.6, -2.2); scene.add(rim);
   window.__rim = rim;
 
   var root = null, face = null, morph = {}, shadowMesh = null;
@@ -180,20 +257,57 @@
        4096²×4 B×3 ≈ 200 MB 显存（WebView2 里会直接掉帧）。
        默认降到 2048，需要看清皮肤细节的对比页用 &tex=4096 放行。 */
     var TEXCAP = Math.max(256, Math.min(4096, parseInt(q.get('tex') || '2048', 10) || 2048));
-    function capTex(t) {
+    /* 参考 .blend 的 ShaderToRGB + ValToRGB：把连续明暗压成少数硬色阶。
+       原贴图是 AI 烘焙的写实渐变，只调灯光压不出二次元的色块感，
+       必须在这里做一次阶梯量化。只作用于颜色贴图，法线/粗糙度贴图不动。 */
+    var celTexCache = {};
+    function posterize(cx, w, h) {
+      var im = cx.getImageData(0, 0, w, h), d = im.data;
+      var steps = Math.max(2, CUR.posterize | 0);
+      var gain = CUR.colorGain, sat = CUR.saturation;
+      function q(x) {
+        var v = Math.min(1, (x / 255) * gain);
+        return Math.round(v * (steps - 1)) / (steps - 1) * 255;
+      }
+      for (var i = 0; i < d.length; i += 4) {
+        if (d[i + 3] < 8) continue;              // 透明像素保持原样
+        var r = d[i], g = d[i + 1], b = d[i + 2];
+        var l = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        r = l + (r - l) * sat;
+        g = l + (g - l) * sat;
+        b = l + (b - l) * sat;
+        r = Math.max(0, Math.min(255, r));
+        g = Math.max(0, Math.min(255, g));
+        b = Math.max(0, Math.min(255, b));
+        /* 只量化明度：按最大通道分阶，再等比缩放 RGB。
+           三个通道独立量化会让色相漂移，出现彩色斑块；等比缩放能保住
+           原来的色相与饱和比例，只留下参考方案里的硬明暗分界。 */
+        var mx = Math.max(r, g, b);
+        var k = mx > 0 ? q(mx) / mx : 0;
+        d[i] = r * k; d[i + 1] = g * k; d[i + 2] = b * k;
+      }
+      cx.putImageData(im, 0, 0);
+    }
+    function capTex(t, isColor) {
       if (!t || !t.image) return t;
       var iw = t.image.width || 0, ih = t.image.height || 0;
-      if (!iw || Math.max(iw, ih) <= TEXCAP) return t;
-      var sc = TEXCAP / Math.max(iw, ih);
+      if (!iw || !ih) return t;
+      var needCel = !!isColor && LOOK !== 'original' && CUR.posterize > 1;
+      var ck = needCel ? (t.uuid || t.name || '') : '';
+      if (ck && celTexCache[ck]) return celTexCache[ck];
+      var sc = Math.min(1, TEXCAP / Math.max(iw, ih));
+      if (!needCel && sc >= 1) return t;         // 无需缩放、无需量化：直接用原贴图
       var cw = Math.max(1, Math.round(iw * sc)), chh = Math.max(1, Math.round(ih * sc));
       var c = document.createElement('canvas'); c.width = cw; c.height = chh;
-      var cx2 = c.getContext('2d');
+      var cx2 = c.getContext('2d', { willReadFrequently: true });
       cx2.imageSmoothingEnabled = true; cx2.imageSmoothingQuality = 'high';
       cx2.drawImage(t.image, 0, 0, cw, chh);
+      if (needCel) posterize(cx2, cw, chh);
       var nt = new THREE.CanvasTexture(c);
       nt.wrapS = t.wrapS; nt.wrapT = t.wrapT;
       nt.flipY = t.flipY; nt.encoding = t.encoding; nt.anisotropy = t.anisotropy;
       nt.needsUpdate = true;
+      if (ck) celTexCache[ck] = nt;
       return nt;
     }
     /* mat=toon（默认，赛璐璐阶梯）| pbr（带 roughness/normal 的物理材质，用来看材质本身） */
@@ -205,15 +319,21 @@
       if (o.isBone && o.name === 'jaw' && !st.jaw) st.jaw = o;
       if (o.isMesh && o.material && !o.__isOutline) {
         try {
-          var oldMat = Array.isArray(o.material) ? o.material[0] : o.material;
-          var g = new Uint8Array([72, 140, 220, 255]);
+          var __arr = Array.isArray(o.material);
+          var __mats = __arr ? o.material : [o.material];
+          var convMat = function (oldMat) {
+          /* 阶梯/描边/自发光参数优先取模型自带（*_cel.glb 的 material.extras.zxCel）。
+             &ramp= 显式指定时覆盖模型值；&look=original 完全走改造前的参数。 */
+          var zc = (oldMat.userData && oldMat.userData.zxCel) || null;
+          var g = (zc && zc.toonRamp && !q.get('ramp') && LOOK !== 'original')
+                  ? rampBytes(zc.toonRamp) : RAMP;
           var grad = new THREE.DataTexture(g, g.length, 1, THREE.RedFormat);
           grad.minFilter = THREE.NearestFilter;
           grad.magFilter = THREE.NearestFilter;
           grad.generateMipmaps = false;
           grad.needsUpdate = true;
           // 贴图一律先过尺寸上限：4K 面贴在这个槽位里一个像素都看不到，白吃显存
-          var mp = capTex(oldMat.map || null);
+          var mp = capTex(oldMat.map || null, true);
           var nrm = capTex(oldMat.normalMap || null);
           var rgh = capTex(oldMat.roughnessMap || null);
           if (mp) texLog.push([o.name, mp.image.width + 'x' + mp.image.height]);
@@ -246,13 +366,72 @@
             // 只有带贴图的（AI 烘焙那版）才用自发光提亮；扁平色材质自己够亮
             if (mp) {
               mat.emissiveMap = mp;
-              mat.emissive = new THREE.Color(0xffffff);
-              mat.emissiveIntensity = 0.10;
+              /* GLB 的 emissiveFactor 参与补光色（向白混合 0.72 避免把材质染灰），
+                 强度取模型自带的 emissiveBoost；改造前是固定白色 + 0.10。 */
+              var _emi = (zc && LOOK !== 'original' && oldMat.emissive)
+                         ? oldMat.emissive.clone().lerp(new THREE.Color(0xffffff), 0.72)
+                         : new THREE.Color(0xffffff);
+              mat.emissive = _emi;
+              mat.emissiveIntensity = (zc && LOOK !== 'original' && zc.emissiveBoost != null)
+                                      ? zc.emissiveBoost : CUR.emissiveBoost;
             }
           }
-          o.material = mat;
+          /* 嘴/睫毛是贴在脸面上的薄片，与脸共面 → WebGL 深度精度下会 z-fighting，
+             表现为边缘被"啃"成锯齿。polygonOffset 把它们在深度上压前一点，
+             这是贴花类网格的标准做法（移几何反而看不出/易穿）。 */
+          if (/mouth|lash/i.test(oldMat.name)) {
+            mat.polygonOffset = true;
+            mat.polygonOffsetFactor = -2;
+            mat.polygonOffsetUnits = -2;
+          }
+          /* glTF 的 baseColorFactor 上限是 1.0，而原模型多数材质本来就是
+             [1,1,1,1] —— 在 GLB 里提亮会被钳掉，贴图仍是原来的暗度。
+             THREE.Color 允许分量 >1，运行时再乘一次整体增益，这才是对烘焙
+             贴图真正生效的提亮（对应参考方案里「暗端抬到 0.974」的做法）。 */
+          if (LOOK !== 'original' && mat.color) {
+            mat.color.multiplyScalar((zc && zc.colorGain) || CUR.colorGain);
+          }
+          if (DBG) {
+            var _dpt = partThickness(oldMat.name);
+            if (_dpt !== null) {
+              var _df = Math.max(0, Math.min(1, (_dpt - 0.002) / 0.010));
+              mat.color = new THREE.Color().setRGB(_df, 0.25, 1 - _df);
+              mat.map = null;
+              mat.emissive = new THREE.Color(0x000000);
+              mat.emissiveMap = null;
+              mat.needsUpdate = true;
+            }
+          }
+          /* 眼睛/睫毛/眼睑/嘴不描边：它们在剪影内部，描了只会糊出一圈脏眼圈。
+             这是 OutlineEffect 官方的逐材质开关（userData.outlineParameters.visible）。 */
+          if (/eye|iris|lash|lid|mouth/i.test(o.name)) {
+            mat.userData = mat.userData || {};
+            mat.userData.outlineParameters = { visible: false };
+          }
+          var _named = partThickness(oldMat.name);
+          var _os = (zc && LOOK !== 'original' && zc.outlineScale != null)
+                    ? zc.outlineScale : CUR.outlineScale;
+          var _pt = _named;
+          if (_named !== null) _pt = _named * _os;
+          else if (zc && zc.outlineThickness != null && LOOK !== 'original') _pt = zc.outlineThickness;
+          if (_pt !== null) {
+            mat.userData = mat.userData || {};
+            mat.userData.outlineParameters = { thickness: _pt };
+          }
+          return mat;
+          };
+          /* 多材质网格必须逐个材质转换：以前只取 material[0]，v16 十个槽都指向同一张图集所以看不出问题，
+             加了 Face_Mat（独立面部贴图）之后整张脸会被按旧图集采样 → 脸直接花掉。 */
+          var __conv = __mats.map(function (m0) { try { return convMat(m0); } catch (eM) { return m0; } });
+          o.material = __arr ? __conv : __conv[0];
           /* 蒙皮网格的描边必须同样是 SkinnedMesh，否则那层壳停在绑定姿态上，
-             头一转就多出一个黑色的影子人。带动画的模型直接不描边。 */
+             头一转就多出一个黑色的影子人。带动画的模型直接不描边。
+
+             2026-11 实测记录（别重复踩）：改成「沿 objectNormal 外扩」的法线描边后，
+             蒙皮件确实能跟着动了，但轮廓是**撕裂的铅笔线**而不是干净 cel 边 ——
+             因为这个网格 68,070 顶点里只有 39,876 个唯一位置，46.6% 的位置法线被拆开，
+             外扩壳在每道拆缝上都会裂口。位置焊接后再外扩只略好一点，仍不合格。
+             要真描边得走屏幕空间（depth/normal 边缘检测），而 vendor 里没带 EffectComposer。 */
           try {
             if (o.isSkinnedMesh) throw 0;
             var outline = new THREE.Mesh(o.geometry, new THREE.MeshBasicMaterial({
@@ -293,6 +472,17 @@
       var cy = b2.min.y + sz.y * 0.5;
       if (isFinite(cy) && cy > 0.01) CY = cy;
       if (isFinite(dist) && dist > 0.2) ZOOM = dist;
+      /* crop=head：竖槽只有 ~150x250，全身取景时脸只有 20 来像素，
+         2048² 的面部贴图会被 mipmap 平均成一块深色，怎么画都白费。
+         这里把取景收到“胸部以上”，让脸在同一个槽里占满宽度。 */
+      if ((q.get('crop') || '').toLowerCase() === 'head') {
+        var _hh = Math.max(sz.y * 0.34, 1e-3);
+        var _vf = FOV * Math.PI / 180;
+        var _dV = (_hh * 0.5) / Math.tan(_vf / 2);
+        var _dH = (sz.x * 0.5) / (Math.tan(_vf / 2) * (W / H));
+        ZOOM = Math.max(_dV, _dH) * 1.06;
+        CY = b2.max.y - _hh * 0.52;
+      }
       // 软影贴到脚下、按脚宽收：原来的 0.52 半径比她还宽，渲出来是一大块灰椭圆
       if (shadowMesh) {
         var sw = Math.max(sz.x, sz.z) * 0.40;
@@ -597,9 +787,9 @@
       }
 
       // 轮廓光呼吸：让高光有生命感
-      if (window.__rim) window.__rim.intensity = 0.82 + Math.sin(t * 1.3) * 0.16;
+      if (window.__rim) window.__rim.intensity = CUR.rimBase + Math.sin(t * 1.3) * CUR.rimAmp;
 
-      renderer.render(scene, cam);
+      if (outlineFx) { outlineFx.render(scene, cam); } else { renderer.render(scene, cam); }
       st.frames++;
       // 自报帧率：排查卡顿时直接看 window.__state.fps
       if (!st.fpsT) { st.fpsT = now; st.fpsBase = st.frames; }

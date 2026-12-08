@@ -20,12 +20,14 @@ def log(m):
 
 def stop_running():
     flags = 0x08000000 if os.name == "nt" else 0
+    # wmic 在 Win11 24H2+ 已被系统移除（本机就没有），原来这两段查询会静默失败，
+    # 卸载时进程根本停不掉。改走 CIM 的 PowerShell 入口，语义与原来一致。
     try:
         out = subprocess.run(
-            ["wmic", "process", "where",
-             "(name='pythonw.exe' or name='python.exe') and commandline like '%ZenithX.py%'",
-             "get", "processid"], capture_output=True, text=True, timeout=20,
-            creationflags=flags)
+            ["powershell", "-NoProfile", "-Command",
+             "Get-CimInstance Win32_Process | Where-Object { $_.Name -match '^python' "
+             "-and $_.CommandLine -match 'ZenithX.py' } | ForEach-Object { $_.ProcessId }"],
+            capture_output=True, text=True, timeout=30, creationflags=flags)
         for line in (out.stdout or "").splitlines():
             line = line.strip()
             if line.isdigit():
@@ -36,10 +38,10 @@ def stop_running():
         pass
     try:
         out = subprocess.run(
-            ["wmic", "process", "where",
-             "name='llama-server.exe' and commandline like '%zenith%'",
-             "get", "processid"], capture_output=True, text=True, timeout=20,
-            creationflags=flags)
+            ["powershell", "-NoProfile", "-Command",
+             "Get-CimInstance Win32_Process -Filter \"Name='llama-server.exe'\" | "
+             "Where-Object { $_.CommandLine -match 'zenith' } | ForEach-Object { $_.ProcessId }"],
+            capture_output=True, text=True, timeout=30, creationflags=flags)
         for line in (out.stdout or "").splitlines():
             line = line.strip()
             if line.isdigit():

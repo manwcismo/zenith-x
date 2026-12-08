@@ -87,6 +87,17 @@ class MediaService:
 
     # ---------- Stable Diffusion (A1111 / Forge / reForge) ----------
     def sd_info(self):
+        # /api/meta 每次都会问到 sd_info：端口没开时探测至少 0.5s（防火墙拦 SYN）。
+        # Forge 是否在线是分钟级的状态，加 10s TTL 缓存，不抖这一下。
+        _now = _ZX.time.time()
+        _c = getattr(self, "_sd_info_cache", None)
+        if _c and (_now - _c[0]) < 10:
+            return _c[1]
+        result = self._sd_info_uncached()
+        self._sd_info_cache = (_now, result)
+        return result
+
+    def _sd_info_uncached(self):
         base = _ZX.CFG.get("sd_url", "http://127.0.0.1:7860").rstrip("/")
         # 端口没开时本机 loopback 要 ~2 秒才回 10061（防火墙），/api/meta 每次都白等这段时间。
         # 先用 0.5s 短超时探一次端口，不通就直接判定不可用。

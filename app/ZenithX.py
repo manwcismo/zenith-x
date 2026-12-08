@@ -90,23 +90,13 @@ except Exception as _e:
     media_tools = None
     print(f"[warn] media_tools 模块加载失败，图片视频功能将不可用: {_e}")
 
-# 本地人脸识别（YuNet 检测 + SFace 特征，模型随程序走，不联网）
+# 联网搜索与读网页（走出去看世界的那双腿）
 try:
-    import face_auth
+    import web_tools
 except Exception as _e:
-    face_auth = None
-    print(f"[warn] face_auth 模块加载失败，人脸登录将不可用: {_e}")
-try:
-    import face_cam
-except Exception as _e:
-    face_cam = None
-    print(f"[warn] face_cam 模块加载失败，人脸登录将不可用: {_e}")
-# 人脸模板的落盘保护：DPAPI 加密，老明文模板读到即升级
-try:
-    import face_vault
-except Exception as _e:
-    face_vault = None
-    print(f"[warn] face_vault 模块加载失败，人脸模板将以明文保存: {_e}")
+    web_tools = None
+    print(f"[warn] web_tools 模块加载失败，联网搜索将不可用: {_e}")
+
 
 # 联网时的云端模型接入（OpenAI 兼容 / Anthropic），密钥只落在本地磁盘。
 # 数据目录要等下面的迁移逻辑跑完才定得下来，所以这里只 import，bind 放后面。
@@ -123,6 +113,14 @@ try:
 except Exception as _e:
     perf_tune = None
     print(f"[warn] perf_tune 模块加载失败，性能参数将使用固定默认值: {_e}")
+
+# GPU 查询统一入口（NVML 直调，nvidia-smi 兜底）。全项目所有显存/利用率/温度
+# 查询都走它，杜绝"每 2 秒拉起一个 ~185ms 的 nvidia-smi 子进程"。
+try:
+    import zx_gpu
+except Exception as _e:
+    zx_gpu = None
+    print(f"[warn] zx_gpu 模块加载失败，GPU 指标将退回 nvidia-smi: {_e}")
 
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
 ROOT_DIR = os.path.dirname(APP_DIR)          # 程序根目录（models / llama-* / workspace 都在这层）
@@ -278,20 +276,18 @@ def _metrics_sampler():
                         (st.ullTotalPhys - st.ullAvailPhys) / 1073741824.0, 1)
         except Exception:
             pass
-        # 显卡
+        # 显卡：走 zx_gpu（NVML 直调 <1ms）；zx_gpu 没加载成功才退回 nvidia-smi
+        # （~185ms/次，每 2 秒一发 = 常驻烧 9% 单核，那是要消灭的老写法）
         try:
-            out = subprocess.run(
-                ["nvidia-smi", "--query-gpu=name,memory.used,memory.total,utilization.gpu,temperature.gpu",
-                 "--format=csv,noheader,nounits"],
-                capture_output=True, text=True, timeout=8,
-                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-            if out.returncode == 0 and out.stdout.strip():
-                p = [x.strip() for x in out.stdout.strip().split("\n")[0].split(",")]
-                if len(p) >= 5:
-                    with _METRICS_LOCK:
-                        _METRICS.update(gpu_name=p[0], gpu_used=int(float(p[1])),
-                                        gpu_total=int(float(p[2])), gpu_util=int(float(p[3])),
-                                        gpu_temp=int(float(p[4])), at=time.time())
+            snaps = zx_gpu.snapshot() if zx_gpu is not None else []
+            if snaps:
+                g = snaps[0]
+                with _METRICS_LOCK:
+                    _METRICS.update(gpu_name=g.get("name") or "",
+                                    gpu_used=int(g.get("used_mib") or 0),
+                                    gpu_total=int(g.get("total_mib") or 0),
+                                    gpu_util=int(g.get("util") or 0),
+                                    gpu_temp=int(g.get("temp") or 0), at=time.time())
         except Exception:
             pass
         time.sleep(2.0)
@@ -326,6 +322,33 @@ HALO_OK = os.path.isfile(os.path.join(HALO_DIR, "lab.html"))
 HALO_NATIVE_OK = os.path.isfile(os.path.join(HALO_DIR, "native", "index.html"))
 for _d in (DATA_DIR, MEDIA_DIR, TRAIN_DIR, STORAGE_PATH):
     os.makedirs(_d, exist_ok=True)
+
+
+def _cap_logs(max_bytes=4 * 1024 * 1024, keep_bytes=1024 * 1024):
+    """启动时把日志封顶：超过 max_bytes 只留尾部 keep_bytes。
+
+    llama-server 的错误日志、本应用的运行日志都是 append 不轮转的，
+    一直不清理的话 llama_error.log 能涨到几百 MB（_logs_tail 早就改成只
+    seek 最后 256KB 了，但磁盘还在涨）。在 logging.basicConfig 打开句柄
+    之前裁，不会跟日志句柄打架。
+    """
+    for _fn in ("llama_server.log", "llama_error.log", "keepalive.log"):
+        _p = os.path.join(DATA_DIR, _fn)
+        try:
+            if os.path.isfile(_p) and os.path.getsize(_p) > max_bytes:
+                with open(_p, "rb") as _f:
+                    _f.seek(-keep_bytes, 2)
+                    _tail = _f.read()
+                _tmp = _p + ".cap"
+                with open(_tmp, "wb") as _f:
+                    _f.write(b"[log truncated, kept last 1MB]\n")
+                    _f.write(_tail)
+                os.replace(_tmp, _p)
+        except Exception:
+            pass
+
+
+_cap_logs()
 
 logging.basicConfig(
     filename=LOG_FILE,
@@ -377,7 +400,7 @@ def save_json_atomic(path, obj):
                 pass
             raise
 
-_CFG_VERSION = 2
+_CFG_VERSION = 3
 
 # ===== 模型自动发现 =====
 # 不绑模型：扫到什么就能用什么，DeepSeek 满血、1B 小模型、多模态都一样对待。
@@ -653,8 +676,13 @@ def _gpu_free_mib():
 
     只用于一个判断：视觉模型该放 GPU 还是退回 CPU。
     主模型用 64K 上下文时会吃掉几乎全部 12G，此时再把 3B 视觉模型塞进显卡必然 OOM。
-    这里用系统自带的 nvidia-smi（不下载任何东西），失败就按配置值走。
+    走 zx_gpu 的 NVML 直调（<1ms）；NVML 打不开时 zx_gpu 内部会退回 nvidia-smi。
     """
+    try:
+        if zx_gpu is not None:
+            return zx_gpu.free_mib()
+    except Exception:
+        pass
     try:
         kwargs = {}
         if os.name == "nt":
@@ -847,71 +875,6 @@ def _preview_allowed(fp):
             return True
     return False
 
-# ===== 账号与登录（用户名 + 密码，本地） =====
-# 密码只存 PBKDF2 派生值 + 随机盐，绝不落明文。
-# 登录一次后发一个 30 天有效的 token，前端存在 localStorage，下次直接进。
-AUTH_FILE = os.path.join(DATA_DIR, "users.json")
-_AUTH_LOCK = threading.Lock()
-_AUTH_TOKENS = {}    # token -> {"uid": str, "exp": ts}
-_PBKDF2_ROUNDS = 120000
-
-
-import zx_account
-from zx_account import _auth_load, _auth_save, _auth_users, _auth_public, _hash_pwd, _verify_pwd, _auth_issue_token, _auth_by_token, _auth_find, _os_user, _trust_load, _trust_setup, _trust_check, _trust_autofill, _machine_id, _face_allowed, _pattern_load, _pattern_save, _lock_clear, _pattern_norm, _face_path, _face_has, _face_save, _face_all, _face_live_step
-zx_account.bind(sys.modules[__name__])
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-# ---- 人脸登录：只存 128 维特征向量，不存照片 ----
-FACE_DIR = os.path.join(DATA_DIR, "faces")
-# 摄像头会话（同一时间只允许一个人刷脸）
-_FACE_SESS = {"mode": "", "state": "idle", "msg": "", "shots": [],
-              "tries": 0, "result": None, "uid": "", "started": 0.0, "live": {}}
-# 活体挑战：要求真的把脸转一下。举一张静态照片时 yaw 不会变，过不去；
-# 少量随机抖动的手机翻拍可能蒙混过关，所以它降低的是"打印照片"这类最低成本的冒用。
-LIVE_TURN = 0.05      # 鼻尖偏移相对正面基准的变化量（已按双眼间距归一）
-LIVE_CONFIRM = 2      # 需要连续几帧都超过这个量才算通过
-_FACE_SESS_LOCK = threading.Lock()
-
-
-# ---- 机器绑定：人脸只在这台机器上可用，拷到别的电脑自动失效 ----
-MACHINE_FILE = os.path.join(DATA_DIR, "machine.id")
-
-
-
-
-
-
-# ---- 图案解锁（宿舍场景：锁住界面，画对图案才继续） ----
-PATTERN_FILE = os.path.join(DATA_DIR, "pattern.json")
-_LOCK = {"locked": False}
-_LOCK_LOCK = threading.Lock()
 
 
 
@@ -1174,9 +1137,10 @@ def _llama_props():
         if c["data"] and c["key"] == key and (now - c["ts"]) < 30:
             return c["data"]
         # 端口没开时本机 loopback 要 ~2 秒才回 10061，直接 urlopen 等于每次白等 2.5 秒。
-        # 先用短超时探一次端口，不通就走下面的文件名兜底。
+        # 先用短超时探一次端口（0.25s：回环上已监听的端口 connect 都是毫秒级返回），
+        # 不通就走下面的文件名兜底。
         try:
-            _sk = socket.create_connection((CFG.get("host") or "127.0.0.1", int(CFG.get("port") or 8080)), timeout=0.8)
+            _sk = socket.create_connection((CFG.get("host") or "127.0.0.1", int(CFG.get("port") or 8080)), timeout=0.25)
             _sk.close()
         except Exception:
             raise RuntimeError("llama-server 端口未监听")
@@ -1336,12 +1300,6 @@ _GET_ROUTES = [
     (lambda path: path.startswith('/models/'), '_h_models_prefix'),
     (lambda path: path.startswith('/vendor/'), '_h_vendor_prefix'),
     (lambda path: path.startswith('/haloflux/'), '_h_haloflux_prefix'),
-    (lambda path: path == '/api/auth/session', '_h_api_auth_session'),
-    (lambda path: path == '/api/auth/auto', '_h_api_auth_auto'),
-    (lambda path: path == '/api/lock/state', '_h_api_lock_state'),
-    (lambda path: path == '/api/face/cam/poll', '_h_api_face_cam_poll'),
-    (lambda path: path == '/api/face/status', '_h_api_face_status'),
-    (lambda path: path == '/api/auth/state', '_h_api_auth_state'),
     (lambda path: path == '/api/cockpit', '_h_api_cockpit'),
     (lambda path: path == '/api/status', '_h_api_status'),
     (lambda path: path == '/api/image/status', '_h_api_image_status'),
@@ -1378,20 +1336,6 @@ _POST_ROUTES = [
     (lambda path: path == '/api/cloud/activate', '_p_api_cloud_activate'),
     (lambda path: path == '/api/cloud/chat', '_p_api_cloud_chat'),
     (lambda path: path == '/api/restart', '_p_api_restart'),
-    (lambda path: path == '/api/auth/register', '_p_api_auth_register'),
-    (lambda path: path == '/api/auth/login', '_p_api_auth_login'),
-    (lambda path: path == '/api/auth/logout', '_p_api_auth_logout'),
-    (lambda path: path == '/api/auth/trust', '_p_api_auth_trust'),
-    (lambda path: path == '/api/lock/set', '_p_api_lock_set'),
-    (lambda path: path == '/api/lock/verify', '_p_api_lock_verify'),
-    (lambda path: path == '/api/lock/toggle', '_p_api_lock_toggle'),
-    (lambda path: path == '/api/lock/lock', '_p_api_lock_lock'),
-    (lambda path: path == '/api/lock/remove', '_p_api_lock_remove'),
-    (lambda path: path == '/api/face/enroll', '_p_api_face_enroll'),
-    (lambda path: path == '/api/face/cam/start', '_p_api_face_cam_start'),
-    (lambda path: path == '/api/face/cam/stop', '_p_api_face_cam_stop'),
-    (lambda path: path == '/api/face/login', '_p_api_face_login'),
-    (lambda path: path == '/api/face/remove', '_p_api_face_remove'),
     (lambda path: path == '/api/touch', '_p_api_touch'),
     (lambda path: path == '/api/winmode', '_p_api_winmode'),
     (lambda path: path == '/api/model/unload', '_p_api_model_unload'),
@@ -1621,45 +1565,6 @@ class Handler(RoutesMixin, BaseHTTPRequestHandler):
             return False
         return True
 
-    def _token_required(self, path):
-        """破坏性端点逐个校验登录态；只读/页面/静态资源不在此列。"""
-        for p in ('/api/agent/', '/api/plugins/run', '/api/restart', '/api/model',
-                  '/api/config', '/api/file/', '/api/screen/', '/api/kb/',
-                  '/api/cloud/provider/', '/api/face/'):
-            if path == p or path.startswith(p):
-                return True
-        return False
-
-    def _req_token(self, d=None):
-        """找出这次请求的 token：header（前端统一注入）优先，其次 body/query（老调用）。
-        body 里的 token 只能在已经读完 body 之后用，所以门禁那一步只认 header 与 query。"""
-        tok = (self.headers.get('X-ZX-Token') or '').strip()
-        if not tok and isinstance(d, dict):
-            tok = str(d.get('token') or '').strip()
-        if not tok:
-            qs = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
-            tok = (qs.get('token') or [''])[0].strip()
-        return tok
-
-    def _token_ok(self):
-        """校验登录 token：header 优先，其次 ?token=。不读 body，避免把请求体吃掉。"""
-        tok = (self.headers.get('X-ZX-Token') or '').strip()
-        if not tok:
-            qs = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
-            tok = (qs.get('token') or [''])[0].strip()
-        if tok:
-            try:
-                if _auth_by_token(tok):
-                    return True
-            except Exception:
-                logging.error('token 校验崩溃: ' + traceback.format_exc())
-        # 一个账号都没有时放行，否则首次启动会把自己锁在门外
-        try:
-            if not _auth_users().get('users'):
-                return True
-        except Exception:
-            pass
-        return False
 
     def do_POST(self):
         try:
@@ -1681,11 +1586,6 @@ class Handler(RoutesMixin, BaseHTTPRequestHandler):
             return self._json({"error": "cross-origin request rejected"}, 403)
         if not self._host_ok():
             logging.warning('拒绝非回环 Host 的请求: ' + str(self.headers.get('Host')))
-            return self._json({"error": "bad host"}, 403)
-        if self._token_required(path) and not self._token_ok():
-            logging.warning('拒绝无 token 的破坏性请求: ' + path)
-            return self._json({"ok": False, "need_auth": True,
-                               "error": "需要登录后才能执行这个操作"}, 401)
         try:
             # 插件子系统：工具执行（/api/plugins/run）和开关都是 POST，必须在这里先分流，
             # 否则会一路落到最后的 404。handle() 返回 True 表示它已经写出响应。
