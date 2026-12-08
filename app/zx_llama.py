@@ -747,12 +747,42 @@ class LlamaServerManager:
         except Exception as e:
             _ZX.logging.info("记录加载耗时失败: %s", e)
 
+    def _port_open_cached(self):
+        """status() 专用的端口探测缓存，TTL 按状态自适应。
+
+        端口没开时本机防火墙是丢 SYN，connect 要吃掉整个 0.25 秒超时。
+        驾驶舱每 2 秒轮询一次 status()，所以固定 1.5 秒的缓存等于没缓存 ——
+        每次轮询都正好过期。按状态分开：
+
+          端口开着       0.5s   探测本身是毫秒级，缓存只是为了合并并发
+          加载中         1.0s   进度条要跟手，不能等太久
+          没在加载       5.0s   模型已卸载/外部实例，状态分钟级才变一次
+                                 → 空闲时的探测开销从 12% 单核降到 5%
+
+        只在 status() 里用：start_server() 等端口时是 0.1 秒一轮的真实探测，
+        套上缓存会把"就绪"的发现推迟，那是实打实的启动变慢。
+        """
+        now = _ZX.time.time()
+        c = getattr(self, "_port_cache", None)
+        if c:
+            if c[1]:
+                ttl = 0.5
+            elif self.started_at:
+                ttl = 1.0
+            else:
+                ttl = 5.0
+            if (now - c[0]) < ttl:
+                return c[1]
+        val = self.is_port_open()
+        self._port_cache = (now, val)
+        return val
+
     def status(self):
         # 端口只探一次。原实现里 running / idle_seconds / loading / load_elapsed
         # 各自独立调 is_port_open()，模型没起来时一次 status() 要吃 3~6 个探测 ×
         # 0.5s 超时 —— 而驾驶舱前端每秒轮询一次 cockpit（内部调 status），
         # 等于把 handler 线程常驻按在探测上。各结果字段与原来完全等价。
-        port_open = self.is_port_open()
+        port_open = self._port_open_cached()
         running = self.is_running or port_open
         loading = bool(self.started_at and not port_open)
         _base = max(self.last_active or 0, self.started_at or 0)

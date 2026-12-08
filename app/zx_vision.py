@@ -103,8 +103,26 @@ class VisionServerManager(LlamaServerManager):
             _ZX.logging.error(f"启动视觉模型异常: {e}")
 
     def status(self):
+        # 端口探测带缓存，TTL 按状态分开。
+        # vision 没启动时，本机防火墙是丢 SYN 而不是回 RST，connect 要吃掉整个
+        # 0.5 秒超时；而 /api/meta 与驾驶舱都会问 status()，等于每问一次白等半秒。
+        #   端口开着  0.5s（探测本身很快，缓存只为合并并发）
+        #   端口关着  5.0s（视觉服务是分钟级状态，不必每问一次都探）
+        # 注意：按需拉起走 start_server() 里的 is_port_open()，不经过这个缓存。
+        _now = _ZX.time.time()
+        _c = getattr(self, "_status_cache", None)
+        if _c:
+            _ttl = 0.5 if _c[1] else 5.0
+            if (_now - _c[0]) < _ttl:
+                _running = _c[1]
+            else:
+                _running = self.is_port_open()
+                self._status_cache = (_now, _running)
+        else:
+            _running = self.is_port_open()
+            self._status_cache = (_now, _running)
         return {
-            "running": self.is_port_open(),
+            "running": _running,
             "configured": self.configured(),
             "port": _ZX.CFG.get("vision_port", 8082),
             "model": _ZX.os.path.basename(_ZX.CFG.get("vision_model", "")),

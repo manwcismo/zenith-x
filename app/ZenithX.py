@@ -1125,17 +1125,25 @@ def _perf_effective():
 # 这类模型必须走原生 function calling（它本身完全支持，实测 tool_calls 返回正常）。
 # 这里从 llama-server 的 /props 读真实模板来判定，不靠猜模型名。
 _PROPS_CACHE = {"key": None, "ts": 0.0, "data": None}
+# 失败结果单独缓存：端口没开时这一探要 250ms（防火墙丢 SYN），
+# 而打开设置面板、切换模型后前端会连问好几次 /api/meta。
+# 只挡 3 秒：足够吃掉连击，又不会让"模型刚起来"迟迟看不到真实能力。
+_PROPS_FAIL = {"key": None, "ts": 0.0, "data": None}
 
 
 def _llama_props():
     """返回当前模型服务的能力：harmony（Harmony 协议）/ native_tools（模板支持原生工具）。"""
     info = {"ok": False, "harmony": False, "native_tools": False, "model_path": ""}
+    key = None          # 下面 except 里要用；万一 try 第一行就炸，别让异常再抛 NameError
     try:
         key = (CFG.get("host"), CFG.get("port"), CFG.get("model_file"))
         now = time.time()
         c = _PROPS_CACHE
         if c["data"] and c["key"] == key and (now - c["ts"]) < 30:
             return c["data"]
+        _f = _PROPS_FAIL
+        if _f["data"] and _f["key"] == key and (now - _f["ts"]) < 3:
+            return _f["data"]
         # 端口没开时本机 loopback 要 ~2 秒才回 10061，直接 urlopen 等于每次白等 2.5 秒。
         # 先用短超时探一次端口（0.25s：回环上已监听的端口 connect 都是毫秒级返回），
         # 不通就走下面的文件名兜底。
@@ -1161,6 +1169,8 @@ def _llama_props():
         mp = str(CFG.get("model_file") or "")
         if re.search(r"gpt[-\s_.]?oss", mp, re.I):
             info = {"ok": False, "harmony": True, "native_tools": True, "model_path": mp}
+        # 失败也记一下（3 秒），别让连击的 /api/meta 每次都吃满端口探测的超时
+        _PROPS_FAIL.update({"key": key, "ts": time.time(), "data": info})
     return info
 
 
