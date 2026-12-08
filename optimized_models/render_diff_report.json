@@ -1,0 +1,135 @@
+[
+  {
+    "model": "mascot",
+    "max_diff": 0,
+    "pixels_gt8": 0,
+    "percent_gt8": 0.0,
+    "bbox": null
+  },
+  {
+    "model": "mascot_cloth3",
+    "max_diff": 0,
+    "pixels_gt8": 0,
+    "percent_gt8": 0.0,
+    "bbox": null
+  },
+  {
+    "model": "mascot_eyes_v12",
+    "max_diff": 0,
+    "pixels_gt8": 0,
+    "percent_gt8": 0.0,
+    "bbox": null
+  },
+  {
+    "model": "mascot_eyes_v13",
+    "max_diff": 0,
+    "pixels_gt8": 0,
+    "percent_gt8": 0.0,
+    "bbox": null
+  },
+  {
+    "model": "mascot_eyes_v14",
+    "max_diff": 0,
+    "pixels_gt8": 0,
+    "percent_gt8": 0.0,
+    "bbox": null
+  },
+  {
+    "model": "mascot_eyes_v15",
+    "max_diff": 0,
+    "pixels_gt8": 0,
+    "percent_gt8": 0.0,
+    "bbox": null
+  },
+  {
+    "model": "mascot_eyes_v16",
+    "max_diff": 0,
+    "pixels_gt8": 0,
+    "percent_gt8": 0.0,
+    "bbox": null
+  },
+  {
+    "model": "mascot_eyes_v2",
+    "max_diff": 0,
+    "pixels_gt8": 0,
+    "percent_gt8": 0.0,
+    "bbox": null
+  },
+  {
+    "model": "mascot_eyes_v24",
+    "max_diff": 0,
+    "pixels_gt8": 0,
+    "percent_gt8": 0.0,
+    "bbox": null
+  },
+  {
+    "model": "mascot_eyes_v25",
+    "max_diff": 0,
+    "pixels_gt8": 0,
+    "percent_gt8": 0.0,
+    "bbox": null
+  },
+  {
+    "model": "mascot_eyes_v26",
+    "max_diff": 0,
+    "pixels_gt8": 0,
+    "percent_gt8": 0.0,
+    "bbox": null
+  },
+  {
+    "model": "mascot_eyes_v27",
+    "max_diff": 0,
+    "pixels_gt8": 0,
+    "percent_gt8": 0.0,
+    "bbox": null
+  },
+  {
+    "model": "mascot_eyes_v29",
+    "max_diff": 0,
+    "pixels_gt8": 0,
+    "percent_gt8": 0.0,
+    "bbox": null
+  },
+  {
+    "model": "mascot_eyes_v2_clean",
+    "max_diff": 0,
+    "pixels_gt8": 0,
+    "percent_gt8": 0.0,
+    "bbox": null
+  },
+  {
+    "model": "mascot_eyes_v3",
+    "max_diff": 0,
+    "pixels_gt8": 0,
+    "percent_gt8": 0.0,
+    "bbox": null
+  },
+  {
+    "model": "mascot_eyes_v5",
+    "max_diff": 0,
+    "pixels_gt8": 0,
+    "percent_gt8": 0.0,
+    "bbox": null
+  },
+  {
+    "model": "mascot_eyes_v6",
+    "max_diff": 0,
+    "pixels_gt8": 0,
+    "percent_gt8": 0.0,
+    "bbox": null
+  },
+  {
+    "model": "mascot_eyes_v8",
+    "max_diff": 0,
+    "pixels_gt8": 0,
+    "percent_gt8": 0.0,
+    "bbox": null
+  },
+  {
+    "model": "mascot_v7",
+    "max_diff": 0,
+    "pixels_gt8": 0,
+    "percent_gt8": 0.0,
+    "bbox": null
+  }
+]

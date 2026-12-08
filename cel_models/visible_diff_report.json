@@ -1,0 +1,29 @@
+{
+  "before": "shot_before.png",
+  "after": "shot_after.png",
+  "size": [
+    360,
+    560
+  ],
+  "maxdiff": 221,
+  "pixels_gt_8": 25008,
+  "total_pixels": 201600,
+  "pixels_gt_8_pct": 12.4,
+  "person_mean_before": [
+    171.2,
+    164.1,
+    171.4
+  ],
+  "person_mean_after": [
+    187.6,
+    177.6,
+    191.5
+  ],
+  "diff_bbox": [
+    103,
+    235,
+    257,
+    560
+  ],
+  "js_syntax_check": "node --check OK"
+}

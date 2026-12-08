@@ -1,0 +1,173 @@
+[
+  {
+    "source": "mascot.glb",
+    "optimized": "C:\\zenith\\optimized_models\\mascot_opt.glb",
+    "report": "C:\\zenith\\optimized_models\\verify\\blend\\mascot_verify.json",
+    "renders": "C:\\zenith\\optimized_models\\verify\\renders\\mascot",
+    "returncode": 0,
+    "ok": true,
+    "seconds": 3.9
+  },
+  {
+    "source": "mascot_cloth3.glb",
+    "optimized": "C:\\zenith\\optimized_models\\mascot_cloth3_opt.glb",
+    "report": "C:\\zenith\\optimized_models\\verify\\blend\\mascot_cloth3_verify.json",
+    "renders": "C:\\zenith\\optimized_models\\verify\\renders\\mascot_cloth3",
+    "returncode": 0,
+    "ok": true,
+    "seconds": 5.02
+  },
+  {
+    "source": "mascot_eyes_v12.glb",
+    "optimized": "C:\\zenith\\optimized_models\\mascot_eyes_v12_opt.glb",
+    "report": "C:\\zenith\\optimized_models\\verify\\blend\\mascot_eyes_v12_verify.json",
+    "renders": "C:\\zenith\\optimized_models\\verify\\renders\\mascot_eyes_v12",
+    "returncode": 0,
+    "ok": true,
+    "seconds": 5.4
+  },
+  {
+    "source": "mascot_eyes_v13.glb",
+    "optimized": "C:\\zenith\\optimized_models\\mascot_eyes_v13_opt.glb",
+    "report": "C:\\zenith\\optimized_models\\verify\\blend\\mascot_eyes_v13_verify.json",
+    "renders": "C:\\zenith\\optimized_models\\verify\\renders\\mascot_eyes_v13",
+    "returncode": 0,
+    "ok": true,
+    "seconds": 5.34
+  },
+  {
+    "source": "mascot_eyes_v14.glb",
+    "optimized": "C:\\zenith\\optimized_models\\mascot_eyes_v14_opt.glb",
+    "report": "C:\\zenith\\optimized_models\\verify\\blend\\mascot_eyes_v14_verify.json",
+    "renders": "C:\\zenith\\optimized_models\\verify\\renders\\mascot_eyes_v14",
+    "returncode": 0,
+    "ok": true,
+    "seconds": 5.39
+  },
+  {
+    "source": "mascot_eyes_v15.glb",
+    "optimized": "C:\\zenith\\optimized_models\\mascot_eyes_v15_opt.glb",
+    "report": "C:\\zenith\\optimized_models\\verify\\blend\\mascot_eyes_v15_verify.json",
+    "renders": "C:\\zenith\\optimized_models\\verify\\renders\\mascot_eyes_v15",
+    "returncode": 0,
+    "ok": true,
+    "seconds": 5.17
+  },
+  {
+    "source": "mascot_eyes_v16.glb",
+    "optimized": "C:\\zenith\\optimized_models\\mascot_eyes_v16_opt.glb",
+    "report": "C:\\zenith\\optimized_models\\verify\\blend\\mascot_eyes_v16_verify.json",
+    "renders": "C:\\zenith\\optimized_models\\verify\\renders\\mascot_eyes_v16",
+    "returncode": 0,
+    "ok": true,
+    "seconds": 5.16
+  },
+  {
+    "source": "mascot_eyes_v2.glb",
+    "optimized": "C:\\zenith\\optimized_models\\mascot_eyes_v2_opt.glb",
+    "report": "C:\\zenith\\optimized_models\\verify\\blend\\mascot_eyes_v2_verify.json",
+    "renders": "C:\\zenith\\optimized_models\\verify\\renders\\mascot_eyes_v2",
+    "returncode": 0,
+    "ok": true,
+    "seconds": 4.92
+  },
+  {
+    "source": "mascot_eyes_v24.glb",
+    "optimized": "C:\\zenith\\optimized_models\\mascot_eyes_v24_opt.glb",
+    "report": "C:\\zenith\\optimized_models\\verify\\blend\\mascot_eyes_v24_verify.json",
+    "renders": "C:\\zenith\\optimized_models\\verify\\renders\\mascot_eyes_v24",
+    "returncode": 0,
+    "ok": true,
+    "seconds": 5.29
+  },
+  {
+    "source": "mascot_eyes_v25.glb",
+    "optimized": "C:\\zenith\\optimized_models\\mascot_eyes_v25_opt.glb",
+    "report": "C:\\zenith\\optimized_models\\verify\\blend\\mascot_eyes_v25_verify.json",
+    "renders": "C:\\zenith\\optimized_models\\verify\\renders\\mascot_eyes_v25",
+    "returncode": 0,
+    "ok": true,
+    "seconds": 5.26
+  },
+  {
+    "source": "mascot_eyes_v26.glb",
+    "optimized": "C:\\zenith\\optimized_models\\mascot_eyes_v26_opt.glb",
+    "report": "C:\\zenith\\optimized_models\\verify\\blend\\mascot_eyes_v26_verify.json",
+    "renders": "C:\\zenith\\optimized_models\\verify\\renders\\mascot_eyes_v26",
+    "returncode": 0,
+    "ok": true,
+    "seconds": 5.3
+  },
+  {
+    "source": "mascot_eyes_v27.glb",
+    "optimized": "C:\\zenith\\optimized_models\\mascot_eyes_v27_opt.glb",
+    "report": "C:\\zenith\\optimized_models\\verify\\blend\\mascot_eyes_v27_verify.json",
+    "renders": "C:\\zenith\\optimized_models\\verify\\renders\\mascot_eyes_v27",
+    "returncode": 0,
+    "ok": true,
+    "seconds": 5.23
+  },
+  {
+    "source": "mascot_eyes_v29.glb",
+    "optimized": "C:\\zenith\\optimized_models\\mascot_eyes_v29_opt.glb",
+    "report": "C:\\zenith\\optimized_models\\verify\\blend\\mascot_eyes_v29_verify.json",
+    "renders": "C:\\zenith\\optimized_models\\verify\\renders\\mascot_eyes_v29",
+    "returncode": 0,
+    "ok": true,
+    "seconds": 4.95
+  },
+  {
+    "source": "mascot_eyes_v2_clean.glb",
+    "optimized": "C:\\zenith\\optimized_models\\mascot_eyes_v2_clean_opt.glb",
+    "report": "C:\\zenith\\optimized_models\\verify\\blend\\mascot_eyes_v2_clean_verify.json",
+    "renders": "C:\\zenith\\optimized_models\\verify\\renders\\mascot_eyes_v2_clean",
+    "returncode": 0,
+    "ok": true,
+    "seconds": 4.86
+  },
+  {
+    "source": "mascot_eyes_v3.glb",
+    "optimized": "C:\\zenith\\optimized_models\\mascot_eyes_v3_opt.glb",
+    "report": "C:\\zenith\\optimized_models\\verify\\blend\\mascot_eyes_v3_verify.json",
+    "renders": "C:\\zenith\\optimized_models\\verify\\renders\\mascot_eyes_v3",
+    "returncode": 0,
+    "ok": true,
+    "seconds": 5.02
+  },
+  {
+    "source": "mascot_eyes_v5.glb",
+    "optimized": "C:\\zenith\\optimized_models\\mascot_eyes_v5_opt.glb",
+    "report": "C:\\zenith\\optimized_models\\verify\\blend\\mascot_eyes_v5_verify.json",
+    "renders": "C:\\zenith\\optimized_models\\verify\\renders\\mascot_eyes_v5",
+    "returncode": 0,
+    "ok": true,
+    "seconds": 5.02
+  },
+  {
+    "source": "mascot_eyes_v6.glb",
+    "optimized": "C:\\zenith\\optimized_models\\mascot_eyes_v6_opt.glb",
+    "report": "C:\\zenith\\optimized_models\\verify\\blend\\mascot_eyes_v6_verify.json",
+    "renders": "C:\\zenith\\optimized_models\\verify\\renders\\mascot_eyes_v6",
+    "returncode": 0,
+    "ok": true,
+    "seconds": 5.38
+  },
+  {
+    "source": "mascot_eyes_v8.glb",
+    "optimized": "C:\\zenith\\optimized_models\\mascot_eyes_v8_opt.glb",
+    "report": "C:\\zenith\\optimized_models\\verify\\blend\\mascot_eyes_v8_verify.json",
+    "renders": "C:\\zenith\\optimized_models\\verify\\renders\\mascot_eyes_v8",
+    "returncode": 0,
+    "ok": true,
+    "seconds": 5.21
+  },
+  {
+    "source": "mascot_v7.glb",
+    "optimized": "C:\\zenith\\optimized_models\\mascot_v7_opt.glb",
+    "report": "C:\\zenith\\optimized_models\\verify\\blend\\mascot_v7_verify.json",
+    "renders": "C:\\zenith\\optimized_models\\verify\\renders\\mascot_v7",
+    "returncode": 0,
+    "ok": true,
+    "seconds": 4.9
+  }
+]

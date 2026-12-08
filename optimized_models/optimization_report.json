@@ -1,0 +1,997 @@
+[
+  {
+    "source": "C:\\zenith\\app\\zx_data\\models\\mascot.glb",
+    "output": "C:\\zenith\\optimized_models\\mascot_opt.glb",
+    "source_bytes": 4472088,
+    "output_bytes": 4472440,
+    "changes": [
+      "为 1 个材质添加参考方案的区域/描边厚度元数据（不改PBR默认值）"
+    ],
+    "stats": {
+      "materials_tagged": 1,
+      "image_bytes_before": 1331970,
+      "image_bytes_after": 1331970,
+      "images_packaged": 3
+    },
+    "validation_issues": [],
+    "source_sha256": "8d38238d153ed99fbbf45d8eaf09ff3b276a9f38a19cee27a80b73a08b5110a5",
+    "output_sha256": "053555c6761163c70708a3262d9cb1b098284bc30037e90de867fb6bc9ebbfb8",
+    "before": {
+      "bytes": 4472088,
+      "nodes": 1,
+      "meshes": 1,
+      "materials": 1,
+      "images": 3,
+      "skins": 0,
+      "joints": 0,
+      "animations": [],
+      "vertices": 68070,
+      "triangles": 79996
+    },
+    "after": {
+      "bytes": 4472440,
+      "nodes": 1,
+      "meshes": 1,
+      "materials": 1,
+      "images": 3,
+      "skins": 0,
+      "joints": 0,
+      "animations": [],
+      "vertices": 68070,
+      "triangles": 79996
+    }
+  },
+  {
+    "source": "C:\\zenith\\app\\zx_data\\models\\mascot_cloth3.glb",
+    "output": "C:\\zenith\\optimized_models\\mascot_cloth3_opt.glb",
+    "source_bytes": 6762196,
+    "output_bytes": 6762628,
+    "changes": [
+      "为 4 个材质添加参考方案的区域/描边厚度元数据（不改PBR默认值）"
+    ],
+    "stats": {
+      "materials_tagged": 4,
+      "image_bytes_before": 2025347,
+      "image_bytes_after": 2025347,
+      "images_packaged": 3
+    },
+    "validation_issues": [],
+    "source_sha256": "d03e506845340f7e42b4a6337cafdbd392f7fd9713074312c3382bb4e5125aa0",
+    "output_sha256": "54d41a7709075ee829f9e32fabea9e51f4d8e261384f0a7cedf711e64fd1427c",
+    "before": {
+      "bytes": 6762196,
+      "nodes": 32,
+      "meshes": 6,
+      "materials": 4,
+      "images": 3,
+      "skins": 1,
+      "joints": 25,
+      "animations": [
+        "blink",
+        "idle",
+        "talk"
+      ],
+      "vertices": 68700,
+      "triangles": 80788
+    },
+    "after": {
+      "bytes": 6762628,
+      "nodes": 32,
+      "meshes": 6,
+      "materials": 4,
+      "images": 3,
+      "skins": 1,
+      "joints": 25,
+      "animations": [
+        "blink",
+        "idle",
+        "talk"
+      ],
+      "vertices": 68700,
+      "triangles": 80788
+    }
+  },
+  {
+    "source": "C:\\zenith\\app\\zx_data\\models\\mascot_eyes_v12.glb",
+    "output": "C:\\zenith\\optimized_models\\mascot_eyes_v12_opt.glb",
+    "source_bytes": 7346452,
+    "output_bytes": 7322332,
+    "changes": [
+      "移除 44 个未被网格/骨骼/动画引用的访问器（含越界残留）",
+      "为 17 个材质添加参考方案的区域/描边厚度元数据（不改PBR默认值）",
+      "无损重压缩 4 张贴图：1.99 MiB → 1.99 MiB"
+    ],
+    "stats": {
+      "unused_accessors_removed": 44,
+      "materials_tagged": 17,
+      "image_bytes_before": 2089267,
+      "image_bytes_after": 2087940,
+      "images_packaged": 4
+    },
+    "validation_issues": [],
+    "source_sha256": "bc6475d8cf106a53beb3074fcc25bb91348abc2171015c45126979495230245f",
+    "output_sha256": "46860a8cf3c8872784690ede6b54eb779bc47864baea194284ee37c4c103d72d",
+    "before": {
+      "bytes": 7346452,
+      "nodes": 40,
+      "meshes": 14,
+      "materials": 17,
+      "images": 4,
+      "skins": 1,
+      "joints": 25,
+      "animations": [
+        "blink",
+        "idle",
+        "talk"
+      ],
+      "vertices": 77334,
+      "triangles": 97492
+    },
+    "after": {
+      "bytes": 7322332,
+      "nodes": 40,
+      "meshes": 14,
+      "materials": 17,
+      "images": 4,
+      "skins": 1,
+      "joints": 25,
+      "animations": [
+        "blink",
+        "idle",
+        "talk"
+      ],
+      "vertices": 77334,
+      "triangles": 97492
+    }
+  },
+  {
+    "source": "C:\\zenith\\app\\zx_data\\models\\mascot_eyes_v13.glb",
+    "output": "C:\\zenith\\optimized_models\\mascot_eyes_v13_opt.glb",
+    "source_bytes": 8395172,
+    "output_bytes": 7164076,
+    "changes": [
+      "移除 44 个未被网格/骨骼/动画引用的访问器（含越界残留）",
+      "为 17 个材质添加参考方案的区域/描边厚度元数据（不改PBR默认值）",
+      "无损重压缩 4 张贴图：1.84 MiB → 1.84 MiB"
+    ],
+    "stats": {
+      "unused_accessors_removed": 44,
+      "materials_tagged": 17,
+      "image_bytes_before": 1931009,
+      "image_bytes_after": 1929682,
+      "images_packaged": 4
+    },
+    "validation_issues": [],
+    "source_sha256": "5c528a3e9cdbbb4e3fcfb13327ae90bb21527f08e9d68c1e1c4c4c8aa3388be9",
+    "output_sha256": "4c9b157cdbf3434d18f473d39a2ac8c24b49a03eef0bf4ca738a1274a4fe922d",
+    "before": {
+      "bytes": 8395172,
+      "nodes": 40,
+      "meshes": 14,
+      "materials": 17,
+      "images": 4,
+      "skins": 1,
+      "joints": 25,
+      "animations": [
+        "blink",
+        "idle",
+        "talk"
+      ],
+      "vertices": 77334,
+      "triangles": 97492
+    },
+    "after": {
+      "bytes": 7164076,
+      "nodes": 40,
+      "meshes": 14,
+      "materials": 17,
+      "images": 4,
+      "skins": 1,
+      "joints": 25,
+      "animations": [
+        "blink",
+        "idle",
+        "talk"
+      ],
+      "vertices": 77334,
+      "triangles": 97492
+    }
+  },
+  {
+    "source": "C:\\zenith\\app\\zx_data\\models\\mascot_eyes_v14.glb",
+    "output": "C:\\zenith\\optimized_models\\mascot_eyes_v14_opt.glb",
+    "source_bytes": 9431772,
+    "output_bytes": 7151956,
+    "changes": [
+      "移除 44 个未被网格/骨骼/动画引用的访问器（含越界残留）",
+      "为 17 个材质添加参考方案的区域/描边厚度元数据（不改PBR默认值）",
+      "无损重压缩 4 张贴图：1.83 MiB → 1.83 MiB"
+    ],
+    "stats": {
+      "unused_accessors_removed": 44,
+      "materials_tagged": 17,
+      "image_bytes_before": 1918892,
+      "image_bytes_after": 1917565,
+      "images_packaged": 4
+    },
+    "validation_issues": [],
+    "source_sha256": "d3aefdb63a0b27b61baf6881bbfb174b506ba0e08656832410fa54b1350e03ed",
+    "output_sha256": "c563849ce340ddfd4f418a57c1becd22ec04919eb182b0801ac63c98eba40fad",
+    "before": {
+      "bytes": 9431772,
+      "nodes": 40,
+      "meshes": 14,
+      "materials": 17,
+      "images": 4,
+      "skins": 1,
+      "joints": 25,
+      "animations": [
+        "blink",
+        "idle",
+        "talk"
+      ],
+      "vertices": 77334,
+      "triangles": 97492
+    },
+    "after": {
+      "bytes": 7151956,
+      "nodes": 40,
+      "meshes": 14,
+      "materials": 17,
+      "images": 4,
+      "skins": 1,
+      "joints": 25,
+      "animations": [
+        "blink",
+        "idle",
+        "talk"
+      ],
+      "vertices": 77334,
+      "triangles": 97492
+    }
+  },
+  {
+    "source": "C:\\zenith\\app\\zx_data\\models\\mascot_eyes_v15.glb",
+    "output": "C:\\zenith\\optimized_models\\mascot_eyes_v15_opt.glb",
+    "source_bytes": 9431772,
+    "output_bytes": 7144328,
+    "changes": [
+      "移除 44 个未被网格/骨骼/动画引用的访问器（含越界残留）",
+      "为 17 个材质添加参考方案的区域/描边厚度元数据（不改PBR默认值）",
+      "无损重压缩 4 张贴图：1.82 MiB → 1.82 MiB"
+    ],
+    "stats": {
+      "unused_accessors_removed": 44,
+      "materials_tagged": 17,
+      "image_bytes_before": 1911264,
+      "image_bytes_after": 1909937,
+      "images_packaged": 4
+    },
+    "validation_issues": [],
+    "source_sha256": "8202d74aa6e9c0730533537a5d67b718f7606ed937aec9f51193161b8c24f6a5",
+    "output_sha256": "7d6e34b1df2a105ebb4f06ab0c074fb87daffc2af5de5270b457cf4a532c4da0",
+    "before": {
+      "bytes": 9431772,
+      "nodes": 40,
+      "meshes": 14,
+      "materials": 17,
+      "images": 4,
+      "skins": 1,
+      "joints": 25,
+      "animations": [
+        "blink",
+        "idle",
+        "talk"
+      ],
+      "vertices": 77334,
+      "triangles": 97492
+    },
+    "after": {
+      "bytes": 7144328,
+      "nodes": 40,
+      "meshes": 14,
+      "materials": 17,
+      "images": 4,
+      "skins": 1,
+      "joints": 25,
+      "animations": [
+        "blink",
+        "idle",
+        "talk"
+      ],
+      "vertices": 77334,
+      "triangles": 97492
+    }
+  },
+  {
+    "source": "C:\\zenith\\app\\zx_data\\models\\mascot_eyes_v16.glb",
+    "output": "C:\\zenith\\optimized_models\\mascot_eyes_v16_opt.glb",
+    "source_bytes": 9431772,
+    "output_bytes": 7099328,
+    "changes": [
+      "移除 44 个未被网格/骨骼/动画引用的访问器（含越界残留）",
+      "为 17 个材质添加参考方案的区域/描边厚度元数据（不改PBR默认值）",
+      "无损重压缩 4 张贴图：1.78 MiB → 1.78 MiB"
+    ],
+    "stats": {
+      "unused_accessors_removed": 44,
+      "materials_tagged": 17,
+      "image_bytes_before": 1866263,
+      "image_bytes_after": 1864936,
+      "images_packaged": 4
+    },
+    "validation_issues": [],
+    "source_sha256": "c533c1689a1d926a522d0a8098ffec132bfdab46c8f624f75b3465e4f02f12ce",
+    "output_sha256": "ee291e7941f972abbc4747e52f8e0b19b95853e4dc7ae96432c3abe1beb6f08f",
+    "before": {
+      "bytes": 9431772,
+      "nodes": 40,
+      "meshes": 14,
+      "materials": 17,
+      "images": 4,
+      "skins": 1,
+      "joints": 25,
+      "animations": [
+        "blink",
+        "idle",
+        "talk"
+      ],
+      "vertices": 77334,
+      "triangles": 97492
+    },
+    "after": {
+      "bytes": 7099328,
+      "nodes": 40,
+      "meshes": 14,
+      "materials": 17,
+      "images": 4,
+      "skins": 1,
+      "joints": 25,
+      "animations": [
+        "blink",
+        "idle",
+        "talk"
+      ],
+      "vertices": 77334,
+      "triangles": 97492
+    }
+  },
+  {
+    "source": "C:\\zenith\\app\\zx_data\\models\\mascot_eyes_v2.glb",
+    "output": "C:\\zenith\\optimized_models\\mascot_eyes_v2_opt.glb",
+    "source_bytes": 6964644,
+    "output_bytes": 6944120,
+    "changes": [
+      "移除 20 个未被网格/骨骼/动画引用的访问器（含越界残留）",
+      "为 7 个材质添加参考方案的区域/描边厚度元数据（不改PBR默认值）",
+      "无损重压缩 4 张贴图：1.99 MiB → 1.99 MiB"
+    ],
+    "stats": {
+      "unused_accessors_removed": 20,
+      "materials_tagged": 7,
+      "image_bytes_before": 2089267,
+      "image_bytes_after": 2087940,
+      "images_packaged": 4
+    },
+    "validation_issues": [],
+    "source_sha256": "f2d244cc076f60ac3a63fb85ad0a30e9849f8904425b6fbda0d4ffec26d0398a",
+    "output_sha256": "901708f32a0975078664c787a4ec6db2def1674d5f65ed44a5b8d1d570c85437",
+    "before": {
+      "bytes": 6964644,
+      "nodes": 40,
+      "meshes": 14,
+      "materials": 7,
+      "images": 4,
+      "skins": 1,
+      "joints": 25,
+      "animations": [
+        "blink",
+        "idle",
+        "talk"
+      ],
+      "vertices": 70728,
+      "triangles": 84532
+    },
+    "after": {
+      "bytes": 6944120,
+      "nodes": 40,
+      "meshes": 14,
+      "materials": 7,
+      "images": 4,
+      "skins": 1,
+      "joints": 25,
+      "animations": [
+        "blink",
+        "idle",
+        "talk"
+      ],
+      "vertices": 70728,
+      "triangles": 84532
+    }
+  },
+  {
+    "source": "C:\\zenith\\app\\zx_data\\models\\mascot_eyes_v24.glb",
+    "output": "C:\\zenith\\optimized_models\\mascot_eyes_v24_opt.glb",
+    "source_bytes": 7091104,
+    "output_bytes": 6979772,
+    "changes": [
+      "焊接 307 个全属性完全一致的重复顶点（1 组）",
+      "为 16 个材质添加参考方案的区域/描边厚度元数据（不改PBR默认值）",
+      "无损重压缩 5 张贴图：2.11 MiB → 2.02 MiB"
+    ],
+    "stats": {
+      "vertices_removed": 307,
+      "groups_deduped": 1,
+      "materials_tagged": 16,
+      "image_bytes_before": 2209675,
+      "image_bytes_after": 2113031,
+      "images_packaged": 5
+    },
+    "validation_issues": [],
+    "source_sha256": "36c35abf61313fdd9efbde3a5debefe78a0cbf3b46a4dd9737f719430c2e729d",
+    "output_sha256": "bf498dd56236f8613d12443ea6c769efc5f35e01da3387efa27b744bb06aabfc",
+    "before": {
+      "bytes": 7091104,
+      "nodes": 40,
+      "meshes": 13,
+      "materials": 16,
+      "images": 5,
+      "skins": 1,
+      "joints": 25,
+      "animations": [
+        "blink",
+        "idle",
+        "talk"
+      ],
+      "vertices": 85451,
+      "triangles": 97420
+    },
+    "after": {
+      "bytes": 6979772,
+      "nodes": 40,
+      "meshes": 13,
+      "materials": 16,
+      "images": 5,
+      "skins": 1,
+      "joints": 25,
+      "animations": [
+        "blink",
+        "idle",
+        "talk"
+      ],
+      "vertices": 85144,
+      "triangles": 97420
+    }
+  },
+  {
+    "source": "C:\\zenith\\app\\zx_data\\models\\mascot_eyes_v25.glb",
+    "output": "C:\\zenith\\optimized_models\\mascot_eyes_v25_opt.glb",
+    "source_bytes": 6786600,
+    "output_bytes": 6733516,
+    "changes": [
+      "焊接 425 个全属性完全一致的重复顶点（1 组）",
+      "为 16 个材质添加参考方案的区域/描边厚度元数据（不改PBR默认值）",
+      "无损重压缩 5 张贴图：1.84 MiB → 1.81 MiB"
+    ],
+    "stats": {
+      "vertices_removed": 425,
+      "groups_deduped": 1,
+      "materials_tagged": 16,
+      "image_bytes_before": 1934552,
+      "image_bytes_after": 1902291,
+      "images_packaged": 5
+    },
+    "validation_issues": [],
+    "source_sha256": "34848ad34cf8c79b2564a45109d3bc0afdf5e665f804e0cfa00b21245a1d7631",
+    "output_sha256": "66cea0ff02129b8022ebfccfe86abe3ee457f281db2909a3744866d3b19e722e",
+    "before": {
+      "bytes": 6786600,
+      "nodes": 40,
+      "meshes": 13,
+      "materials": 16,
+      "images": 5,
+      "skins": 1,
+      "joints": 25,
+      "animations": [
+        "blink",
+        "idle",
+        "talk"
+      ],
+      "vertices": 84886,
+      "triangles": 97420
+    },
+    "after": {
+      "bytes": 6733516,
+      "nodes": 40,
+      "meshes": 13,
+      "materials": 16,
+      "images": 5,
+      "skins": 1,
+      "joints": 25,
+      "animations": [
+        "blink",
+        "idle",
+        "talk"
+      ],
+      "vertices": 84461,
+      "triangles": 97420
+    }
+  },
+  {
+    "source": "C:\\zenith\\app\\zx_data\\models\\mascot_eyes_v26.glb",
+    "output": "C:\\zenith\\optimized_models\\mascot_eyes_v26_opt.glb",
+    "source_bytes": 6789612,
+    "output_bytes": 6735740,
+    "changes": [
+      "焊接 425 个全属性完全一致的重复顶点（1 组）",
+      "为 16 个材质添加参考方案的区域/描边厚度元数据（不改PBR默认值）",
+      "无损重压缩 5 张贴图：1.85 MiB → 1.82 MiB"
+    ],
+    "stats": {
+      "vertices_removed": 425,
+      "groups_deduped": 1,
+      "materials_tagged": 16,
+      "image_bytes_before": 1937562,
+      "image_bytes_after": 1904516,
+      "images_packaged": 5
+    },
+    "validation_issues": [],
+    "source_sha256": "ebd37bb6a14d3e03a6d54e4444cf08dd7191fbacda46cd90076ea9352d627e49",
+    "output_sha256": "9816bad9f9804dd25fec9350a2dc640c4c0380eb20a0373b7eca2b67fd51a6ef",
+    "before": {
+      "bytes": 6789612,
+      "nodes": 40,
+      "meshes": 13,
+      "materials": 16,
+      "images": 5,
+      "skins": 1,
+      "joints": 25,
+      "animations": [
+        "blink",
+        "idle",
+        "talk"
+      ],
+      "vertices": 84886,
+      "triangles": 97420
+    },
+    "after": {
+      "bytes": 6735740,
+      "nodes": 40,
+      "meshes": 13,
+      "materials": 16,
+      "images": 5,
+      "skins": 1,
+      "joints": 25,
+      "animations": [
+        "blink",
+        "idle",
+        "talk"
+      ],
+      "vertices": 84461,
+      "triangles": 97420
+    }
+  },
+  {
+    "source": "C:\\zenith\\app\\zx_data\\models\\mascot_eyes_v27.glb",
+    "output": "C:\\zenith\\optimized_models\\mascot_eyes_v27_opt.glb",
+    "source_bytes": 6789612,
+    "output_bytes": 6735740,
+    "changes": [
+      "焊接 425 个全属性完全一致的重复顶点（1 组）",
+      "为 16 个材质添加参考方案的区域/描边厚度元数据（不改PBR默认值）",
+      "无损重压缩 5 张贴图：1.85 MiB → 1.82 MiB"
+    ],
+    "stats": {
+      "vertices_removed": 425,
+      "groups_deduped": 1,
+      "materials_tagged": 16,
+      "image_bytes_before": 1937562,
+      "image_bytes_after": 1904516,
+      "images_packaged": 5
+    },
+    "validation_issues": [],
+    "source_sha256": "ebd37bb6a14d3e03a6d54e4444cf08dd7191fbacda46cd90076ea9352d627e49",
+    "output_sha256": "9816bad9f9804dd25fec9350a2dc640c4c0380eb20a0373b7eca2b67fd51a6ef",
+    "before": {
+      "bytes": 6789612,
+      "nodes": 40,
+      "meshes": 13,
+      "materials": 16,
+      "images": 5,
+      "skins": 1,
+      "joints": 25,
+      "animations": [
+        "blink",
+        "idle",
+        "talk"
+      ],
+      "vertices": 84886,
+      "triangles": 97420
+    },
+    "after": {
+      "bytes": 6735740,
+      "nodes": 40,
+      "meshes": 13,
+      "materials": 16,
+      "images": 5,
+      "skins": 1,
+      "joints": 25,
+      "animations": [
+        "blink",
+        "idle",
+        "talk"
+      ],
+      "vertices": 84461,
+      "triangles": 97420
+    }
+  },
+  {
+    "source": "C:\\zenith\\app\\zx_data\\models\\mascot_eyes_v29.glb",
+    "output": "C:\\zenith\\optimized_models\\mascot_eyes_v29_opt.glb",
+    "source_bytes": 5984248,
+    "output_bytes": 5930760,
+    "changes": [
+      "焊接 336 个全属性完全一致的重复顶点（1 组）",
+      "为 17 个材质添加参考方案的区域/描边厚度元数据（不改PBR默认值）",
+      "无损重压缩 3 张贴图：1.08 MiB → 1.04 MiB"
+    ],
+    "stats": {
+      "vertices_removed": 336,
+      "groups_deduped": 1,
+      "materials_tagged": 17,
+      "image_bytes_before": 1129153,
+      "image_bytes_after": 1091839,
+      "images_packaged": 3
+    },
+    "validation_issues": [],
+    "source_sha256": "7ec1d20627c54d82f4cb8dacd6e498fe4d341f5f32b28d22c1cc8037048535bd",
+    "output_sha256": "f0fc4f48bc54119895835da2369d708d7a2d242c2b6cb1cc3338ce00b2a87879",
+    "before": {
+      "bytes": 5984248,
+      "nodes": 43,
+      "meshes": 16,
+      "materials": 17,
+      "images": 3,
+      "skins": 1,
+      "joints": 25,
+      "animations": [
+        "blink",
+        "idle",
+        "talk"
+      ],
+      "vertices": 84979,
+      "triangles": 97488
+    },
+    "after": {
+      "bytes": 5930760,
+      "nodes": 43,
+      "meshes": 16,
+      "materials": 17,
+      "images": 3,
+      "skins": 1,
+      "joints": 25,
+      "animations": [
+        "blink",
+        "idle",
+        "talk"
+      ],
+      "vertices": 84643,
+      "triangles": 97488
+    }
+  },
+  {
+    "source": "C:\\zenith\\app\\zx_data\\models\\mascot_eyes_v2_clean.glb",
+    "output": "C:\\zenith\\optimized_models\\mascot_eyes_v2_clean_opt.glb",
+    "source_bytes": 6576820,
+    "output_bytes": 6556300,
+    "changes": [
+      "移除 20 个未被网格/骨骼/动画引用的访问器（含越界残留）",
+      "为 7 个材质添加参考方案的区域/描边厚度元数据（不改PBR默认值）",
+      "无损重压缩 4 张贴图：1.62 MiB → 1.62 MiB"
+    ],
+    "stats": {
+      "unused_accessors_removed": 20,
+      "materials_tagged": 7,
+      "image_bytes_before": 1701446,
+      "image_bytes_after": 1700119,
+      "images_packaged": 4
+    },
+    "validation_issues": [],
+    "source_sha256": "cf140b45e3520ddaa34c00e257530f6afd4226dc4f524520965e113883fac20f",
+    "output_sha256": "5e885bb88a66230d6c6947c9a89b3a765109654d77b264e842332a7cd36b76c9",
+    "before": {
+      "bytes": 6576820,
+      "nodes": 40,
+      "meshes": 14,
+      "materials": 7,
+      "images": 4,
+      "skins": 1,
+      "joints": 25,
+      "animations": [
+        "blink",
+        "idle",
+        "talk"
+      ],
+      "vertices": 70728,
+      "triangles": 84532
+    },
+    "after": {
+      "bytes": 6556300,
+      "nodes": 40,
+      "meshes": 14,
+      "materials": 7,
+      "images": 4,
+      "skins": 1,
+      "joints": 25,
+      "animations": [
+        "blink",
+        "idle",
+        "talk"
+      ],
+      "vertices": 70728,
+      "triangles": 84532
+    }
+  },
+  {
+    "source": "C:\\zenith\\app\\zx_data\\models\\mascot_eyes_v3.glb",
+    "output": "C:\\zenith\\optimized_models\\mascot_eyes_v3_opt.glb",
+    "source_bytes": 6964644,
+    "output_bytes": 6944120,
+    "changes": [
+      "移除 20 个未被网格/骨骼/动画引用的访问器（含越界残留）",
+      "为 7 个材质添加参考方案的区域/描边厚度元数据（不改PBR默认值）",
+      "无损重压缩 4 张贴图：1.99 MiB → 1.99 MiB"
+    ],
+    "stats": {
+      "unused_accessors_removed": 20,
+      "materials_tagged": 7,
+      "image_bytes_before": 2089267,
+      "image_bytes_after": 2087940,
+      "images_packaged": 4
+    },
+    "validation_issues": [],
+    "source_sha256": "4df1d455533d8c458cf3bfbdf2da43dc3f93109aba35c822dad90f589b65217d",
+    "output_sha256": "c49dcd5f4b66216543c02122eeb1d3a51196592f65642992ad7d3f033bc7c419",
+    "before": {
+      "bytes": 6964644,
+      "nodes": 40,
+      "meshes": 14,
+      "materials": 7,
+      "images": 4,
+      "skins": 1,
+      "joints": 25,
+      "animations": [
+        "blink",
+        "idle",
+        "talk"
+      ],
+      "vertices": 70728,
+      "triangles": 84532
+    },
+    "after": {
+      "bytes": 6944120,
+      "nodes": 40,
+      "meshes": 14,
+      "materials": 7,
+      "images": 4,
+      "skins": 1,
+      "joints": 25,
+      "animations": [
+        "blink",
+        "idle",
+        "talk"
+      ],
+      "vertices": 70728,
+      "triangles": 84532
+    }
+  },
+  {
+    "source": "C:\\zenith\\app\\zx_data\\models\\mascot_eyes_v5.glb",
+    "output": "C:\\zenith\\optimized_models\\mascot_eyes_v5_opt.glb",
+    "source_bytes": 7925948,
+    "output_bytes": 6945452,
+    "changes": [
+      "移除 21 个未被网格/骨骼/动画引用的访问器（含越界残留）",
+      "为 10 个材质添加参考方案的区域/描边厚度元数据（不改PBR默认值）",
+      "无损重压缩 4 张贴图：1.99 MiB → 1.99 MiB"
+    ],
+    "stats": {
+      "unused_accessors_removed": 21,
+      "materials_tagged": 10,
+      "image_bytes_before": 2089267,
+      "image_bytes_after": 2087940,
+      "images_packaged": 4
+    },
+    "validation_issues": [],
+    "source_sha256": "79299cdb9b8e819a4fe88c356c99eaf6047763d40356a4199a932e2801b5acce",
+    "output_sha256": "a8046c2af390bd3ff1c6d6db83210a2393c3c9928566e0b860fcecb2872552c0",
+    "before": {
+      "bytes": 7925948,
+      "nodes": 40,
+      "meshes": 14,
+      "materials": 10,
+      "images": 4,
+      "skins": 1,
+      "joints": 25,
+      "animations": [
+        "blink",
+        "idle",
+        "talk"
+      ],
+      "vertices": 70728,
+      "triangles": 84532
+    },
+    "after": {
+      "bytes": 6945452,
+      "nodes": 40,
+      "meshes": 14,
+      "materials": 10,
+      "images": 4,
+      "skins": 1,
+      "joints": 25,
+      "animations": [
+        "blink",
+        "idle",
+        "talk"
+      ],
+      "vertices": 70728,
+      "triangles": 84532
+    }
+  },
+  {
+    "source": "C:\\zenith\\app\\zx_data\\models\\mascot_eyes_v6.glb",
+    "output": "C:\\zenith\\optimized_models\\mascot_eyes_v6_opt.glb",
+    "source_bytes": 7929368,
+    "output_bytes": 6949360,
+    "changes": [
+      "移除 21 个未被网格/骨骼/动画引用的访问器（含越界残留）",
+      "为 17 个材质添加参考方案的区域/描边厚度元数据（不改PBR默认值）",
+      "无损重压缩 4 张贴图：1.99 MiB → 1.99 MiB"
+    ],
+    "stats": {
+      "unused_accessors_removed": 21,
+      "materials_tagged": 17,
+      "image_bytes_before": 2089267,
+      "image_bytes_after": 2087940,
+      "images_packaged": 4
+    },
+    "validation_issues": [],
+    "source_sha256": "3cd93549b86b3847269b2376bb69acd55372820b376e446d6432eb3cf032693d",
+    "output_sha256": "201cd7f75c18e75c5d666477870410b1d7f090e8e710b8323e7b4e6b6fa3d666",
+    "before": {
+      "bytes": 7929368,
+      "nodes": 40,
+      "meshes": 14,
+      "materials": 17,
+      "images": 4,
+      "skins": 1,
+      "joints": 25,
+      "animations": [
+        "blink",
+        "idle",
+        "talk"
+      ],
+      "vertices": 70728,
+      "triangles": 84532
+    },
+    "after": {
+      "bytes": 6949360,
+      "nodes": 40,
+      "meshes": 14,
+      "materials": 17,
+      "images": 4,
+      "skins": 1,
+      "joints": 25,
+      "animations": [
+        "blink",
+        "idle",
+        "talk"
+      ],
+      "vertices": 70728,
+      "triangles": 84532
+    }
+  },
+  {
+    "source": "C:\\zenith\\app\\zx_data\\models\\mascot_eyes_v8.glb",
+    "output": "C:\\zenith\\optimized_models\\mascot_eyes_v8_opt.glb",
+    "source_bytes": 7929420,
+    "output_bytes": 6949412,
+    "changes": [
+      "移除 21 个未被网格/骨骼/动画引用的访问器（含越界残留）",
+      "为 17 个材质添加参考方案的区域/描边厚度元数据（不改PBR默认值）",
+      "无损重压缩 4 张贴图：1.99 MiB → 1.99 MiB"
+    ],
+    "stats": {
+      "unused_accessors_removed": 21,
+      "materials_tagged": 17,
+      "image_bytes_before": 2089267,
+      "image_bytes_after": 2087940,
+      "images_packaged": 4
+    },
+    "validation_issues": [],
+    "source_sha256": "f8f0234efab7f7e9e0dc0f04b2a6cc10112ac9d8813e3a5cacef999dddb7f846",
+    "output_sha256": "a44e99f7faeb90bb45d69a9ec6530b779d9cab3c4faccf8ddad021e20c807233",
+    "before": {
+      "bytes": 7929420,
+      "nodes": 40,
+      "meshes": 14,
+      "materials": 17,
+      "images": 4,
+      "skins": 1,
+      "joints": 25,
+      "animations": [
+        "blink",
+        "idle",
+        "talk"
+      ],
+      "vertices": 70728,
+      "triangles": 84532
+    },
+    "after": {
+      "bytes": 6949412,
+      "nodes": 40,
+      "meshes": 14,
+      "materials": 17,
+      "images": 4,
+      "skins": 1,
+      "joints": 25,
+      "animations": [
+        "blink",
+        "idle",
+        "talk"
+      ],
+      "vertices": 70728,
+      "triangles": 84532
+    }
+  },
+  {
+    "source": "C:\\zenith\\app\\zx_data\\models\\mascot_v7.glb",
+    "output": "C:\\zenith\\optimized_models\\mascot_v7_opt.glb",
+    "source_bytes": 6068816,
+    "output_bytes": 6069252,
+    "changes": [
+      "为 4 个材质添加参考方案的区域/描边厚度元数据（不改PBR默认值）"
+    ],
+    "stats": {
+      "materials_tagged": 4,
+      "image_bytes_before": 1331970,
+      "image_bytes_after": 1331970,
+      "images_packaged": 3
+    },
+    "validation_issues": [],
+    "source_sha256": "cc85dffcaa91eb7f7724e279c0f7847569b48a3237f6a13206067a9c5b972d22",
+    "output_sha256": "4090306f38dc7efc055f600769aea934484a918f53c56b872ab873a12c9bbd2b",
+    "before": {
+      "bytes": 6068816,
+      "nodes": 32,
+      "meshes": 6,
+      "materials": 4,
+      "images": 3,
+      "skins": 1,
+      "joints": 25,
+      "animations": [
+        "blink",
+        "idle",
+        "talk"
+      ],
+      "vertices": 68700,
+      "triangles": 80788
+    },
+    "after": {
+      "bytes": 6069252,
+      "nodes": 32,
+      "meshes": 6,
+      "materials": 4,
+      "images": 3,
+      "skins": 1,
+      "joints": 25,
+      "animations": [
+        "blink",
+        "idle",
+        "talk"
+      ],
+      "vertices": 68700,
+      "triangles": 80788
+    }
+  }
+]
