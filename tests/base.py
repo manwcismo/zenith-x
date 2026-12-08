@@ -33,10 +33,17 @@ class FakeHandler:
         self.path = path
         self.command = command
         self.sent = None
+        self.close_connection = False
 
-    def _json(self, obj, code=200):
+    def _json(self, obj, code=200, close=False):
         self.sent = (code, obj)
+        if close:
+            self.close_connection = True
         return False
+
+    def _drain_body(self, limit=1 << 20):
+        """真实实现要读 rfile；用例里没有请求体，直接当作读干净。"""
+        return True
 
 
 def make_handler_cls():

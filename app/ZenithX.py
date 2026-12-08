@@ -1387,11 +1387,30 @@ import zx_routes
 from zx_routes import RoutesMixin
 
 class Handler(RoutesMixin, BaseHTTPRequestHandler):
-    def _json(self, obj, code=200):
+    # HTTP/1.1 才有 keep-alive。BaseHTTPRequestHandler 默认是 1.0 ——
+    # 前端有 104 处 fetch、20 个轮询，驾驶舱每 2 秒一发 /api/cockpit，
+    # 每次都要重新握手、再各自留一条 TIME_WAIT（Windows 默认 120 秒），
+    # 等于白烧端口、白加延迟。实测 300 次请求：2.70ms/次 -> 0.21ms/次。
+    #
+    # 前提（已逐个核对）：所有响应都带 Content-Length —— _json、_serve_file、
+    # _h_root、_h_logo、zx_plugins._send_bytes 都有；唯一的例外 _stream_cloud
+    # 是 SSE，它显式发 Connection: close，不受影响。
+    # 新增路由若"只发头不发体"，必须自己补 Content-Length: 0，否则客户端会挂住等下一个响应。
+    protocol_version = "HTTP/1.1"
+    # 空闲连接超时：浏览器标签页不关就会一直占着一个线程，
+    # 不给超时的话开十几个标签就是十几个常驻线程。
+    timeout = 30
+
+    def _json(self, obj, code=200, close=False):
         body = json.dumps(obj, ensure_ascii=False).encode('utf-8')
         self.send_response(code)
         self.send_header('Content-Type', 'application/json; charset=utf-8')
         self.send_header('Content-Length', str(len(body)))
+        if close:
+            # 显式关连接：调用方没把握请求体已经读干净时必须这么做，
+            # 否则残留字节会被当成下一个请求的起始行（长连接下就是"串包"）。
+            self.send_header('Connection', 'close')
+            self.close_connection = True
         self.end_headers()
         self.wfile.write(body)
 
@@ -1562,6 +1581,33 @@ class Handler(RoutesMixin, BaseHTTPRequestHandler):
             return False
         return True
 
+    def _drain_body(self, limit=1 << 20):
+        """拒绝请求前把请求体读掉，返回是否读干净。
+
+        HTTP/1.1 是长连接：只回 403 不读 body，剩下的字节会被当成下一条请求的
+        起始行，于是同一条连接上的后续请求全部解析失败（实测表现为 400 +
+        一段 HTML 错误页）。HTTP/1.0 时代每个响应后都关连接，所以这个坑不存在，
+        换成 1.1 之后才浮出来。
+
+        请求体超过 limit 就不读了，直接让连接关掉 —— 否则任何人都能用超大 body
+        占着线程不放。
+        """
+        try:
+            n = int(self.headers.get('Content-Length') or 0)
+        except Exception:
+            n = 0
+        if n <= 0:
+            return True
+        if n > limit:
+            self.close_connection = True
+            return False
+        try:
+            self.rfile.read(n)
+            return True
+        except Exception:
+            self.close_connection = True
+            return False
+
     def _deny(self, reason, detail=""):
         """统一的入口拒绝：记一条能定位的日志，回 403，返回 False。
 
@@ -1575,7 +1621,7 @@ class Handler(RoutesMixin, BaseHTTPRequestHandler):
             ("（%s）" % detail) if detail else "",
             self.headers.get("Host"), self.headers.get("Origin"),
         )
-        self._json({"error": reason}, 403)
+        self._json({"error": reason}, 403, close=not self._drain_body())
         return False
 
     def _guard(self, check_origin=False):
@@ -1607,7 +1653,10 @@ class Handler(RoutesMixin, BaseHTTPRequestHandler):
         except Exception:
             logging.error('do_POST 未捕获: ' + traceback.format_exc())
             try:
-                self._json({'error': 'internal error', 'detail': 'see llama_server.log'}, 500)
+                # 走到这里说明 handler 已经炸了，请求体读没读过不确定；
+                # 关掉连接，别让残留字节污染下一条请求。
+                self._json({'error': 'internal error', 'detail': 'see llama_server.log'},
+                           500, close=True)
             except Exception:
                 pass
     def _do_post_impl(self):
@@ -1623,7 +1672,7 @@ class Handler(RoutesMixin, BaseHTTPRequestHandler):
             return self._post_dispatch(path)
         except Exception as e:
             logging.error("API 异常: " + traceback.format_exc())
-            return self._json({"error": str(e)}, 500)
+            return self._json({"error": str(e)}, 500, close=True)
 
 
 

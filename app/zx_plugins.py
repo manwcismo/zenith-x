@@ -928,8 +928,35 @@ def _all_meta(plugins, state):
             for p in plugins]
 
 
+# 首页渲染结果缓存：键是插件目录 + 开关状态的 mtime 摘要。
+# 每注入一次要对 1.6 MB 字符串做 find/切片/lower，实测 21ms；
+# 而首页是 no-store、每次开窗刷新都会重来一遍，纯属重复劳动。
+_index_cache = {}
+
+
 def render_index(html):
-    """把启用的插件注入首页 HTML。任何失败都返回原串。"""
+    """把启用的插件注入首页 HTML。任何失败都返回原串。
+
+    结果按 _stamp() 缓存：插件目录或开关状态一变，stamp 就变，自然失效。
+    """
+    try:
+        stamp = _stamp()
+    except Exception:
+        stamp = None
+    if stamp is not None:
+        hit = _index_cache.get(stamp)
+        if hit is not None:
+            return hit
+    out = _render_index_uncached(html)
+    if stamp is not None:
+        # 只留当前这一版：页面本身 1.6 MB，留多了白占内存
+        _index_cache.clear()
+        _index_cache[stamp] = out
+    return out
+
+
+def _render_index_uncached(html):
+    """真正的注入逻辑。不要直接调用，走 render_index() 以命中缓存。"""
     try:
         plugins, state = scan()
         # 即使一个插件都没有，也要注入面板：设置里的「插件」页签需要给出空状态
