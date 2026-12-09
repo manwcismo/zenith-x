@@ -198,13 +198,17 @@ def gpu_vram():
 
 
 def plan(model_path, ctx, vram_total_mb, vram_free_mb, cache_type="q8_0",
-         reserve_mb=1400, min_ctx=8192):
+         reserve_mb=1000, min_ctx=8192):
     """算出这份模型在这台机器上应该怎么摆。
 
     返回 dict：
         ncmoe      建议的 --n-cpu-moe（0 = 专家全在 GPU）
         ctx        实际可用上下文（装不下时会降）
         notes      人话解释，直接进日志/状态栏
+
+    2026-12-09 实测：reserve 从 1400 降到 1000 后，12G 卡上 35B-A3B
+    多放一层专家进显存（ncmoe 27→26），解码 36→42 tok/s，8K 长文峰值显存
+    11.0G 仍有余量；再往下（25）显存吃满，速度反而掉到 29。
     """
     gg = read_gguf(model_path)
     out = {"ok": False, "ncmoe": 0, "ctx": int(ctx), "notes": []}
