@@ -11633,9 +11633,11 @@ function buildRequestBody(msgs){
   // 吃光 max_tokens 后会“思考到一半直接停住”。关闭后回答更直接，也不会截断。
   // 推理等级：输入区推理条决定是否开思考、给多大 token 预算（连续插值）
   const _eff=effortMix();
-  // 档位额度直接就是 max_tokens（思考+回答总硬上限）——这是实测唯一真实生效的思考约束。
-  // 低档真的低、Max 真的放开；「关」档不思考，用全局输出设置。
-  body.max_tokens=(_eff.tokens>0)?_eff.tokens:settings.maxTokens;
+  // 档位额度只当「思考额度」，正文另留一段：实测把 8K 当总上限时，
+  // 模型为「独立写一个质数分解软件」思考了 23K 字还没开始写，直接截断成空白回复。
+  // 所以 max_tokens = 思考额度 + 正文额度（settings.maxTokens，默认 8192）。
+  const _ansReserve=Math.max(4096,parseInt(settings.maxTokens)||8192);
+  body.max_tokens=(_eff.tokens>0)?(_eff.tokens+_ansReserve):_ansReserve;
   body.chat_template_kwargs={enable_thinking:_eff.think===true};  // 显式开关：带 tools 时模板也会因此保留思考
   // Harmony 协议（gpt-oss）认 reasoning_effort，不认 enable_thinking：
   // 不传的话档位对它完全无效，它会一直按服务端默认强度思考。
@@ -13440,7 +13442,8 @@ fetch('/api/status').then(r=>r.json()).then(function(d){
   if(typeof cloudActive==='function'&&cloudActive())return;
   const b=$('#modelBtnName'); if(b&&d&&d.model)b.textContent=shortModelName(d.model);
 }).catch(function(){});
-/* tokens = 思考+回答的总硬上限（max_tokens，实测唯一真实生效的思考约束）：
+/* tokens = 思考额度（不含正文）；实际请求的 max_tokens = tokens + 正文额度，
+   否则复杂任务会把额度全烧在思考上、正文为空（2026-12-11 实测复现）。
    低档=快答小预算，Max=放开跑；budget 仅作为 thinking_budget 尽力传递 + gpt-oss 映射 */
 let _cometOrigin=-1;                 // 火星发射点（轨道内坐标），变了才重写
 const EFFORT_LEVELS=[
