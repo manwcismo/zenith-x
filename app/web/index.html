@@ -7225,7 +7225,7 @@ function avatarFallback(el){
 let settings=Object.assign({
   systemPrompt:'你是一个乐于助人的AI助手。请始终使用简体中文回答，并用Markdown排版。',
   temperature:0.7,topP:0.9,topK:40,repeatPenalty:1.1,maxTokens:8192,historyMax:40,
-  thinking:false,forceChinese:true,chinesePrefill:'好的，以下是我的回答：\n\n',effort:0,
+  thinking:true,forceChinese:true,chinesePrefill:'好的，以下是我的回答：\n\n',effort:3,
   kbAuto:true,timeInject:false,theme:'dark',accent:'red',fontSize:15,msgWidth:900,compact:false,
   // 阅读体验：正文行距、代码块是否折行（长行默认横向滚动，按需改成折行）
   lineHeight:1.65,codeWrap:false,
@@ -7277,6 +7277,16 @@ if(!settings._coldTheme)settings._coldTheme=1;
 // 一次性迁移：旧版本没有 thinking / maxTokens 太小的配置，写入新默认值后落盘，
 // 否则聊天仍会“思考到一半停住”（旧配置存在 WebView2 localStorage 里，默认值对它无效）。
 if(settings.thinking!==true&&settings.thinking!==false){settings.thinking=false}
+// 智力守门迁移（2026-12-11，只跑一次）：出厂配置原本是「深度思考=关」，
+// 复杂任务会跳过推理直接作答，用起来像模型变笨。这里把老配置一次性提到「高」档，
+// 之后用户在推理条上自己调，不会被反复覆盖。
+if(!settings._thinkOnByDefault){
+  if(settings.thinking!==true)settings.thinking=true;
+  if(!(parseFloat(settings.effort)>=2))settings.effort=3;
+  settings._thinkOnByDefault=1;
+  try{persistSettings()}catch(e){}
+}
+
 if(!(settings.maxTokens>=8192)){settings.maxTokens=8192}
 if(settings.forceChinese!==true&&settings.forceChinese!==false){settings.forceChinese=true}
 if(typeof settings.chinesePrefill!=='string'||!settings.chinesePrefill.trim()){settings.chinesePrefill='好的，以下是我的回答：\n\n'}
