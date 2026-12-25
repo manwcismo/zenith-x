@@ -48,10 +48,10 @@ ZENITH-X 是一个「本地优先」的 AI 工作台。它把下面这些原本�
 python -m pip install -r requirements.txt
 
 # 2) 启动（桌面窗口）
-python app\\ZenithX.py
+python app\ZenithX.py
 
 # 或者不要桌面壳，直接当网页用
-python app\\ZenithX.py --web
+python app\ZenithX.py --web
 ```
 
 也可以直接双击根目录的 `ZENITH-X.bat`，它会按「便携 Python → PATH → py 启动器 → 常见安装目录」的顺序自动找解释器。
