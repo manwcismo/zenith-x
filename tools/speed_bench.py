@@ -13,7 +13,7 @@ import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 EXE = r"C:\zenith\llama-b11146-bin-win-cuda-13.4-x64\llama-server.exe"
-MODEL = (r"C:\Users\adong\.lmstudio\models\HauhauCS"
+MODEL = (r"C:\Users\owner\.lmstudio\models\HauhauCS"
          r"\Qwen3.6-35B-A3B-Uncensored-HauhauCS-Aggressive"
          r"\Qwen3.6-35B-A3B-Uncensored-HauhauCS-Aggressive-Q4_K_M.gguf")
 PORT = 8097

@@ -1,7 +1,7 @@
 0.00.001.077 I srv  llama_server: initializing ...
 0.00.134.505 I cmn  common_param: common_params_print_info: verbosity = 3 (adjust with the `-lv N` CLI arg)
 0.00.134.794 W srv  llama_server: security: no API key is set and CORS allows all origins (see https://github.com/ggml-org/llama.cpp/pull/25655)
-0.00.147.600 I srv    load_model: loading model 'C:\Users\adong\.lmstudio\models\HauhauCS\Qwen3.6-35B-A3B-Uncensored-HauhauCS-Aggressive\Qwen3.6-35B-A3B-Uncensored-HauhauCS-Aggressive-Q4_K_M.gguf'
+0.00.147.600 I srv    load_model: loading model 'C:\Users\owner\.lmstudio\models\HauhauCS\Qwen3.6-35B-A3B-Uncensored-HauhauCS-Aggressive\Qwen3.6-35B-A3B-Uncensored-HauhauCS-Aggressive-Q4_K_M.gguf'
 0.00.768.507 W common_fit_params: failed to fit params to free device memory: n_gpu_layers already set by user to 99, abort
 0.01.129.825 W llama_model_loader: tensor overrides to CPU are used with mmap enabled - consider using --load-mode none for better performance
 0.08.806.604 I cmn          init: llama threadpool init, n_threads = 16

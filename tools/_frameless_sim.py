@@ -55,9 +55,9 @@ print("Window.url =", w._url if hasattr(w, "_url") else getattr(w, "url", "?"))
 # 图标：只能进 start()，而且是 .ico
 sp = set(inspect.signature(webview.start).parameters)
 print("start 支持 icon =", "icon" in sp)
-for cand in (r"C:\Users\adong\AppData\Local\Programs\ZENITH-X\app\zenith.ico",
-             r"C:\Users\adong\AppData\Local\Programs\ZENITH-X\zenith.ico",
-             r"C:\Users\adong\AppData\Local\ZENITH-X\data\app_icon.ico"):
+for cand in (r"C:\Users\owner\AppData\Local\Programs\ZENITH-X\app\zenith.ico",
+             r"C:\Users\owner\AppData\Local\Programs\ZENITH-X\zenith.ico",
+             r"C:\Users\owner\AppData\Local\ZENITH-X\data\app_icon.ico"):
     if os.path.isfile(cand):
         print("找到 .ico:", cand)
         break

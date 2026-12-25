@@ -8,7 +8,7 @@ class QwenLauncher
     static void Main()
     {
         string appDir = @"C:\qwen\app";
-        string pyw = @"C:\Users\adong\miniconda3\pythonw.exe";
+        string pyw = @"C:\Users\owner\miniconda3\pythonw.exe";
         string script = Path.Combine(appDir, "QwenApp.py");
 
         if (!File.Exists(pyw) || !File.Exists(script))

@@ -299,7 +299,7 @@
 - 开发数据目录：`C:\zenith\app\zx_data\models\*_opt.glb`
 - 当前页面：`C:\zenith\app\web\index.html` 已指向 `mascot_eyes_v29_opt.glb`
 - 页面备份：`C:\zenith\app\web\index.html.bak_zxopt_20261107`
-- 安装版数据：`C:\Users\adong\AppData\Local\ZENITH-X\data\models\mascot_eyes_v29_opt.glb`
+- 安装版数据：`C:\Users\owner\AppData\Local\ZENITH-X\data\models\mascot_eyes_v29_opt.glb`
 
 ## 回滚方式
 

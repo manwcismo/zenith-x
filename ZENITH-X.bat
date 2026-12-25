@@ -1,7 +1,7 @@
 @echo off
 rem ZENITH-X launcher (no console window)
 rem
-rem This file used to hardcode C:\Users\adong\miniconda3\pythonw.exe, so on any
+rem This file used to hardcode C:\Users\owner\miniconda3\pythonw.exe, so on any
 rem other machine the shortcut silently did nothing (pythonw shows no error).
 rem Now the interpreter is discovered in order; if none is found we say so.
 rem Keep this file ASCII-only: cmd.exe parses .bat in the OEM codepage, and

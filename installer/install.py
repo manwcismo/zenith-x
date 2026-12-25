@@ -26,7 +26,7 @@ UNINSTALL_PY = os.path.join(INSTALL_DIR, "uninstall.py")
 def _pick_python():
     """找出可用的 Python 解释器，返回 (python.exe, pythonw.exe)。
 
-    以前这里是两行写死的 C:\\Users\\adong\\miniconda3\\pythonw.exe ——
+    以前这里是两行写死的 C:\\Users\\owner\\miniconda3\\pythonw.exe ——
     安装器于是只对作者本机有效：换台机器快捷方式指向不存在的路径，
     而 pythonw 不弹窗，双击后什么都不会发生，连报错都看不到。
 

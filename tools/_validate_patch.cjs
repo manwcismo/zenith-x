@@ -1,6 +1,6 @@
-const YAML = require('C:/Users/adong/.dsh/profiles/desktop/node_modules/yaml');
+const YAML = require('C:/Users/owner/.dsh/profiles/desktop/node_modules/yaml');
 const fs = require('fs');
-const p = 'C:/Users/adong/.dsh/profiles/desktop/cordis.patch.yml';
+const p = 'C:/Users/owner/.dsh/profiles/desktop/cordis.patch.yml';
 
 const doc = YAML.parse(fs.readFileSync(p, 'utf8'));
 console.log('顶层条目数:', doc.length);

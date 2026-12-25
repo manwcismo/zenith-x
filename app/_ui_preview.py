@@ -4738,7 +4738,7 @@ def main():
             if p == "/api/auth/state":
                 return self._json({"ok": True, "needs_setup": False, "user_count": 1,
                                    "trust": {"enabled": True, "valid": True, "reason": "ok",
-                                             "owner": "11", "os_user": "adong"}})
+                                             "owner": "11", "os_user": "owner"}})
             if p == "/api/cloud/state":
                 return self._json({"ok": True, "enabled": True, "configured": True,
                                    "provider": "p1", "model": "deepseek-chat",

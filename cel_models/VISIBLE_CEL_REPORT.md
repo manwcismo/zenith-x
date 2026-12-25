@@ -6,7 +6,7 @@
 但按定义肉眼就应当看不出变化。此外排查发现三个更直接的原因：
 
 1. **改错了目录**：实际运行的进程是
-   `C:\Users\adong\AppData\Local\Programs\ZENITH-X\app\ZenithX.py`（PID 20508，端口 8089），
+   `C:\Users\owner\AppData\Local\Programs\ZENITH-X\app\ZenithX.py`（PID 20508，端口 8089），
    上一轮只改了开发树 `C:\zenith\app\web\index.html`，运行中的安装版仍指向
    `model=/models/mascot_eyes_v29.glb&vv=33`。
 2. **首页在内存里**：`ZenithX.py` 的 `html_content = _load_page()` 只在进程启动时读一次磁盘，
@@ -478,9 +478,9 @@
 
 | 用途 | 路径 |
 |---|---|
-| **实际运行（生效）** | `C:\Users\adong\AppData\Local\Programs\ZENITH-X\app\web\index.html` |
-| **实际运行（生效）** | `C:\Users\adong\AppData\Local\Programs\ZENITH-X\app\vendor\mascot3d.html` |
-| **实际运行（生效）** | `C:\Users\adong\AppData\Local\ZENITH-X\data\models\*_cel.glb` |
+| **实际运行（生效）** | `C:\Users\owner\AppData\Local\Programs\ZENITH-X\app\web\index.html` |
+| **实际运行（生效）** | `C:\Users\owner\AppData\Local\Programs\ZENITH-X\app\vendor\mascot3d.html` |
+| **实际运行（生效）** | `C:\Users\owner\AppData\Local\ZENITH-X\data\models\*_cel.glb` |
 | 开发树副本 | `C:\zenith\app\web\index.html` / `app\vendor\mascot3d.html` / `app\zx_data\models\` |
 | 改造产物 | `C:\zenith\cel_models\` |
 

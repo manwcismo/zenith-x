@@ -26,7 +26,7 @@ $AppData = Join-Path $AppDir 'zx_data'
 $Cfg     = Join-Path $AppData 'client_config.json'
 $Ask     = 'C:\zenith\tools\ask-qwen.ps1'
 $Switcher = Join-Path $AppDir '切换模型配置.py'
-$Python  = 'C:\Users\adong\miniconda3\python.exe'
+$Python  = 'C:\Users\owner\miniconda3\python.exe'
 if (-not (Test-Path $Python)) { $Python = 'python' }
 
 # 切换模型配置.py 里的序号 → 名称

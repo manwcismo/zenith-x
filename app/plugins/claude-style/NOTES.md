@@ -240,4 +240,4 @@ crashpad_client_win.cc:456 OpenProcess: 拒绝访问。 (0x5)
 
 `C:\qwen` 下**未做任何写入**。全程只有两类只读操作：`Get-Content` / `Select-String` 读 `QwenApp.py`，
 以及把源包 `lib/fonts\*.woff2|*.ttf` 与 `lib/claude-mark.svg` **复制**到本插件目录（源文件保持原样）。
-所有写入都落在 `C:\Users\adong\Desktop\qwen-plugins-build\plugins\claude-style\`。
+所有写入都落在 `C:\Users\owner\Desktop\qwen-plugins-build\plugins\claude-style\`。

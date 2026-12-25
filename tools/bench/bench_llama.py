@@ -3,7 +3,7 @@
 import json, os, re, subprocess, sys, time, urllib.request, urllib.error
 
 EXE = r"C:\zenith\llama-b11146-bin-win-cuda-13.4-x64\llama-server.exe"
-MODEL = r"C:\Users\adong\.lmstudio\models\HauhauCS\Qwen3.6-35B-A3B-Uncensored-HauhauCS-Aggressive\Qwen3.6-35B-A3B-Uncensored-HauhauCS-Aggressive-Q4_K_M.gguf"
+MODEL = r"C:\Users\owner\.lmstudio\models\HauhauCS\Qwen3.6-35B-A3B-Uncensored-HauhauCS-Aggressive\Qwen3.6-35B-A3B-Uncensored-HauhauCS-Aggressive-Q4_K_M.gguf"
 PORT = int(os.environ.get("ZX_PORT", "8090"))
 LOG = os.path.join(os.environ.get("TEMP", "."), "zx_bench_server.log")
 

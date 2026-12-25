@@ -1,7 +1,7 @@
 
 from PIL import Image
 import os
-src = r"C:\Users\adong\AppData\Local\ZENITH-X\data\media\mascot_full_open.png"
+src = r"C:\Users\owner\AppData\Local\ZENITH-X\data\media\mascot_full_open.png"
 out_dir = r"C:\zenith\workspace\art\spec"
 im = Image.open(src).convert("RGBA")
 bb = im.split()[3].getbbox(); im = im.crop(bb)
