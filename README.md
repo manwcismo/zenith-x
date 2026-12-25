@@ -48,10 +48,10 @@ ZENITH-X 是一个「本地优先」的 AI 工作台。它把下面这些原本�
 python -m pip install -r requirements.txt
 
 # 2) 启动（桌面窗口）
-python app\ZenithX.py
+python app\\ZenithX.py
 
 # 或者不要桌面壳，直接当网页用
-python app\ZenithX.py --web
+python app\\ZenithX.py --web
 ```
 
 也可以直接双击根目录的 `ZENITH-X.bat`，它会按「便携 Python → PATH → py 启动器 → 常见安装目录」的顺序自动找解释器。
@@ -104,9 +104,11 @@ installer/            安装 / 卸载脚本
 - **配置可迁移**：老版本的配置项在启动时一次性迁移到新默认值，之后由用户自己调。
 - **安全边界写在代码里**：命令执行按危险程度分级；HTTP 入口有 Host/Origin 守卫，防止网页被别的站点跨域调用本地接口。
 
-## 第三方组件与许可
+## 许可与鸣谢
 
-本仓库包含若干第三方组件（haloFlux、three.js、OpenCV Zoo 人脸模型等），各自的许可与分发影响逐条写在 [`NOTICE.md`](NOTICE.md) 里，**分发前请先读它**。其中 haloFlux 仅限非商业使用。
+- **自有代码**：本仓库中由 manwcismo 创作的代码与文档以 [MIT](LICENSE) 许可发布。
+- **第三方组件**：`app/vendor/`、`app/plugins/` 内随包的组件不在 MIT 范围内，各自遵循原许可，逐条写在 [`NOTICE.md`](NOTICE.md)。**其中 haloFlux 仅限非商业使用，带着 `app/vendor/haloflux/` 的整包不能商用**；要做商业发行请按 NOTICE 的清单移除它。
+- **鸣谢**：感谢 [Ryder191/haloflux](https://github.com/Ryder191/haloflux) 的 haloFlux（欢迎页光环背景）、[Nwflower/dsh-claude-style](https://github.com/Nwflower/dsh-claude-style)（`claude-style` 换肤插件的移植来源），以及 three.js、OpenCV Zoo、marked、highlight.js、Inter / JetBrains Mono / Noto Serif 字体等所有开源项目的作者。
 
 ## 状态
 

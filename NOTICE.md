@@ -4,6 +4,10 @@
 分发程序时必须一并保留相应的许可证文本与署名。下面逐项列出**实际随包的**组件、
 它们的许可、以及对二次分发（尤其是商业分发）的影响。
 
+> **许可范围说明**：本仓库由 manwcismo 创作的代码与文档以根目录 [`LICENSE`](LICENSE) 的 **MIT** 许可发布。
+> `app/vendor/` 与 `app/plugins/` 中随包的第三方组件**不在 MIT 范围内**，各自遵循本文件列出的许可；
+> 其中 haloFlux 仅限非商业使用，因此**带着 `app/vendor/haloflux/` 的整个发行包不能用于商业用途**。
+
 ---
 
 ## 1. haloFlux —— ⚠ 仅限非商业使用
@@ -55,11 +59,20 @@
   是本项目自制/自有的美术资产，不在任何第三方许可之下。
   `mascot.glb` 由 Blender 脚本生成（见 `workspace/mascot_fix/`），未使用第三方模型。
 
+## 6. 其他随包的前端库、字体与皮肤
+
+- **marked 4.3.0**（`app/vendor/lib/marked-4.3.0.min.js`）—— MIT，Copyright (c) 2011-2023 Christopher Jeffrey，https://github.com/markedjs/marked
+- **highlight.js 11.8.0**（`app/vendor/lib/highlight-11.8.0.min.js`、`atom-one-dark-11.8.0.min.css`）—— BSD-3-Clause，https://github.com/highlightjs/highlight.js
+- **claude-style 换肤插件**（`app/plugins/claude-style/`）—— 移植自 [Nwflower/dsh-claude-style](https://github.com/Nwflower/dsh-claude-style)；其中 `fonts/` 随包分发 Inter（Rasmus Andersson，SIL OFL 1.1）、JetBrains Mono（JetBrains，SIL OFL 1.1）、Noto Serif（Google，SIL OFL 1.1）三款可变字体，均未改动。
+- **haloFlux 自带音乐** `audio/sw421k.mp3` —— The Cynic Project（cynicmusic），CC0，不受 haloFlux 许可约束（见 `app/vendor/haloflux/README.md` 的 Credits）。
+
 ---
 
 ## 分发前检查清单
 
+- [ ] 保留根目录 `LICENSE`（自有代码 MIT）
 - [ ] 保留 `app/vendor/haloflux/LICENSE`（非商业限制必须在场）
 - [ ] 保留 `app/vendor/three/LICENSE`
+- [ ] 保留 marked / highlight.js / 字体 / claude-style 的上游署名（见第 6 节）
 - [ ] 确认两个 onnx 模型的许可，并把模型卡的 LICENSE 放进 `app/models/face/`
 - [ ] 如果要做商业发行：删除 `app/vendor/haloflux/`，确认 halo 背景已降级
